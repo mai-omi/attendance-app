@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\AttendanceController as AdminAttendanceController;
 use App\Http\Controllers\Admin\AuthenticatedSessionController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\StampCorrectionRequestController;
@@ -36,7 +37,10 @@ Route::prefix('admin')->group(function () {
         Route::post('login', [AuthenticatedSessionController::class, 'store']);
     });
 
-    Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
-        ->middleware('auth:admin')
-        ->name('admin.logout');
+    Route::middleware('auth:admin')->group(function () {
+        Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
+            ->name('admin.logout');
+        Route::get('attendance/list', [AdminAttendanceController::class, 'list'])
+            ->name('admin.attendance.list');
+    });
 });
