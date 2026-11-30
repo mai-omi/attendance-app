@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\GuardsGeneralUser;
 use App\Http\Requests\StampCorrectionRequest;
 use App\Models\Application;
 use App\Models\ApplicationBreak;
@@ -17,6 +18,8 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class AttendanceController extends Controller
 {
+    use GuardsGeneralUser;
+
     public function index(Request $request): View
     {
         $user = $this->generalUser($request);
@@ -221,17 +224,6 @@ class AttendanceController extends Controller
     private function formatDuration(int $seconds): string
     {
         return sprintf('%02d:%02d:%02d', intdiv($seconds, 3600), intdiv($seconds % 3600, 60), $seconds % 60);
-    }
-
-    private function generalUser(Request $request): User
-    {
-        $user = $request->user();
-
-        if ($user->isAdmin()) {
-            throw new HttpException(403, 'この操作を実行する権限がありません。');
-        }
-
-        return $user;
     }
 
     private function findTodaysRecord(User $user): ?AttendanceRecord
