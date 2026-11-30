@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AuthenticatedSessionController;
 use App\Http\Controllers\AttendanceController;
+use App\Http\Controllers\StampCorrectionRequestController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -25,6 +26,8 @@ Route::middleware('auth')->group(function () {
     Route::get('attendance/list', [AttendanceController::class, 'list'])->name('attendance.list');
     Route::get('attendance/detail/{attendanceRecord}', [AttendanceController::class, 'detail'])->name('attendance.detail');
     Route::post('attendance/{attendanceRecord}', [AttendanceController::class, 'update'])->name('attendance.update');
+    Route::get('stamp_correction_request/list', [StampCorrectionRequestController::class, 'list'])
+        ->name('stamp-correction-request.list');
 });
 
 Route::prefix('admin')->group(function () {
