@@ -14,7 +14,6 @@ use Carbon\CarbonPeriod;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class AttendanceController extends Controller
 {
@@ -123,17 +122,6 @@ class AttendanceController extends Controller
         }
 
         return redirect("/attendance/detail/{$attendanceRecord->id}");
-    }
-
-    private function generalUserOwning(Request $request, AttendanceRecord $attendanceRecord): User
-    {
-        $user = $this->generalUser($request);
-
-        if ($attendanceRecord->user_id !== $user->id) {
-            throw new HttpException(404);
-        }
-
-        return $user;
     }
 
     /**
