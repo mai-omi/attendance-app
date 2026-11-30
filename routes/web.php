@@ -23,6 +23,8 @@ Route::middleware('auth')->group(function () {
     Route::get('attendance', [AttendanceController::class, 'index'])->name('attendance.index');
     Route::post('attendance', [AttendanceController::class, 'store']);
     Route::get('attendance/list', [AttendanceController::class, 'list'])->name('attendance.list');
+    Route::get('attendance/detail/{attendanceRecord}', [AttendanceController::class, 'detail'])->name('attendance.detail');
+    Route::post('attendance/{attendanceRecord}', [AttendanceController::class, 'update'])->name('attendance.update');
 });
 
 Route::prefix('admin')->group(function () {

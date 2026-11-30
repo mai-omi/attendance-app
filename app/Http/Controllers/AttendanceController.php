@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StampCorrectionRequest;
+use App\Models\Application;
+use App\Models\ApplicationBreak;
 use App\Models\AttendanceBreak;
 use App\Models\AttendanceRecord;
 use App\Models\User;
@@ -75,6 +78,95 @@ class AttendanceController extends Controller
         ]);
     }
 
+    public function detail(Request $request, AttendanceRecord $attendanceRecord): View
+    {
+        $this->generalUserOwning($request, $attendanceRecord);
+
+        $application = $attendanceRecord->pendingApplication();
+
+        return view('user.user-detail', [
+            'user' => $request->user(),
+            'data' => $this->detailData($attendanceRecord, $application),
+        ]);
+    }
+
+    public function update(StampCorrectionRequest $request, AttendanceRecord $attendanceRecord): RedirectResponse
+    {
+        $user = $this->generalUserOwning($request, $attendanceRecord);
+
+        if (! $attendanceRecord->pendingApplication()) {
+            $application = $attendanceRecord->applications()->create([
+                'user_id' => $user->id,
+                'status' => Application::STATUS_PENDING,
+                'requested_clock_in' => $request->input('new_clock_in') ?: null,
+                'requested_clock_out' => $request->input('new_clock_out') ?: null,
+                'requested_comment' => $request->input('comment'),
+            ]);
+
+            if ($breaks = array_values($request->submittedBreaks())) {
+                $now = now();
+                ApplicationBreak::insert(array_map(
+                    fn (array $break) => $break + ['application_id' => $application->id, 'created_at' => $now, 'updated_at' => $now],
+                    $breaks
+                ));
+            }
+        }
+
+        return redirect("/attendance/detail/{$attendanceRecord->id}");
+    }
+
+    private function generalUserOwning(Request $request, AttendanceRecord $attendanceRecord): User
+    {
+        $user = $this->generalUser($request);
+
+        if ($attendanceRecord->user_id !== $user->id) {
+            throw new HttpException(404);
+        }
+
+        return $user;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function detailData(AttendanceRecord $attendanceRecord, ?Application $application): array
+    {
+        $clockIn = $application ? $application->requested_clock_in : $attendanceRecord->clock_in;
+        $clockOut = $application ? $application->requested_clock_out : $attendanceRecord->clock_out;
+        $breaks = $application ? $application->proposalBreaks : $attendanceRecord->attendanceBreaks;
+        $comment = $application ? $application->requested_comment : $attendanceRecord->comment;
+
+        return [
+            'id' => $attendanceRecord->id,
+            'year' => $attendanceRecord->date->format('Y年'),
+            'date' => $attendanceRecord->date->translatedFormat('n月j日(D)'),
+            'clock_in' => $this->formatTime($clockIn),
+            'clock_out' => $this->formatTime($clockOut),
+            'breaks' => $breaks
+                ->map(fn ($break) => $this->formatBreak($break->break_in, $break->break_out))
+                ->values()
+                ->all(),
+            'comment' => $comment ?? '',
+            'application' => $application,
+        ];
+    }
+
+    /**
+     * @return array{break_in: string, break_out: string}
+     */
+    private function formatBreak(?string $breakIn, ?string $breakOut): array
+    {
+        return [
+            'break_in' => $this->formatTime($breakIn),
+            'break_out' => $this->formatTime($breakOut),
+        ];
+    }
+
+    private function formatTime(?string $time): string
+    {
+        return $time ? Carbon::parse($time)->format('H:i') : '';
+    }
+
     private function resolveTargetMonth(Request $request): Carbon
     {
         $date = $request->query('date');
@@ -110,8 +202,8 @@ class AttendanceController extends Controller
         return [
             'id' => $record?->id,
             'date' => $day->translatedFormat('n/j(D)'),
-            'clock_in' => $record?->clock_in ? Carbon::parse($record->clock_in)->format('H:i') : '',
-            'clock_out' => $record?->clock_out ? Carbon::parse($record->clock_out)->format('H:i') : '',
+            'clock_in' => $this->formatTime($record?->clock_in),
+            'clock_out' => $this->formatTime($record?->clock_out),
             'total_break_time' => $record ? $this->formatDuration($breakSeconds) : null,
             'total_time' => $totalTime,
         ];
