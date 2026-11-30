@@ -32,4 +32,17 @@ class AttendanceRecord extends Model
     {
         return $this->hasMany(AttendanceBreak::class);
     }
+
+    public function applications(): HasMany
+    {
+        return $this->hasMany(Application::class);
+    }
+
+    public function pendingApplication(): ?Application
+    {
+        return $this->applications()
+            ->where('status', Application::STATUS_PENDING)
+            ->with('proposalBreaks')
+            ->first();
+    }
 }
