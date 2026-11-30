@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\GuardsGeneralUser;
 use App\Models\Application;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class StampCorrectionRequestController extends Controller
 {
@@ -32,5 +34,16 @@ class StampCorrectionRequestController extends Controller
             'user' => $user,
             'formattedApplications' => $formattedApplications,
         ]);
+    }
+
+    public function show(Request $request, Application $application): RedirectResponse
+    {
+        $user = $this->generalUser($request);
+
+        if ($application->user_id !== $user->id) {
+            throw new HttpException(404);
+        }
+
+        return redirect("/attendance/detail/{$application->attendance_record_id}");
     }
 }
