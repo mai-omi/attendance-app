@@ -26,6 +26,7 @@ Route::middleware('auth')->group(function () {
     Route::post('attendance', [AttendanceController::class, 'store']);
     Route::get('attendance/list', [AttendanceController::class, 'list'])->name('attendance.list');
     Route::get('attendance/detail/{attendanceRecord}', [AttendanceController::class, 'detail'])->name('attendance.detail');
+    Route::get('attendance/{attendanceRecord}', [AttendanceController::class, 'show'])->whereNumber('attendanceRecord');
     Route::post('attendance/{attendanceRecord}', [AttendanceController::class, 'update'])->name('attendance.update');
     Route::get('stamp_correction_request/list', [StampCorrectionRequestController::class, 'list'])
         ->name('stamp-correction-request.list');

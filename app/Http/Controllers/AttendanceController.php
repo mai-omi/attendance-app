@@ -81,6 +81,13 @@ class AttendanceController extends Controller
         ]);
     }
 
+    public function show(Request $request, AttendanceRecord $attendanceRecord): RedirectResponse
+    {
+        $this->generalUserOwning($request, $attendanceRecord);
+
+        return redirect("/attendance/detail/{$attendanceRecord->id}");
+    }
+
     public function detail(Request $request, AttendanceRecord $attendanceRecord): View
     {
         $this->generalUserOwning($request, $attendanceRecord);
