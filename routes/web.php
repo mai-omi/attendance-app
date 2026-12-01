@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AttendanceController as AdminAttendanceController;
 use App\Http\Controllers\Admin\AuthenticatedSessionController;
 use App\Http\Controllers\Admin\StaffController as AdminStaffController;
+use App\Http\Controllers\Admin\StampCorrectionRequestController as AdminStampCorrectionRequestController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\StampCorrectionRequestController;
 use Illuminate\Support\Facades\Route;
@@ -33,6 +34,10 @@ Route::middleware(['prefer-admin-guard', 'auth'])->group(function () {
         ->name('stamp-correction-request.list');
     Route::get('application/{application}', [StampCorrectionRequestController::class, 'show'])
         ->name('application.show');
+    Route::get('stamp_correction_request/approve/{application}', [AdminStampCorrectionRequestController::class, 'show'])
+        ->name('stamp-correction-request.approve.show');
+    Route::post('stamp_correction_request/approve/{application}', [AdminStampCorrectionRequestController::class, 'approve'])
+        ->name('stamp-correction-request.approve');
 });
 
 Route::prefix('admin')->middleware('prefer-admin-guard')->group(function () {

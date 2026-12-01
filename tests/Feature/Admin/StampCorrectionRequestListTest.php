@@ -101,15 +101,18 @@ class StampCorrectionRequestListTest extends TestCase
         $response->assertSee('/stamp_correction_request/approve/'.$application->id, false);
     }
 
-    public function test_approve_route_does_not_exist_yet(): void
+    public function test_detail_link_navigates_to_the_approval_screen(): void
     {
+        // Implemented in Issue #11; see Admin\StampCorrectionRequestApproveTest
+        // for full coverage of that screen's own behavior.
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
         $user = User::factory()->create(['role' => User::ROLE_GENERAL]);
         $application = $this->makeApplication($user, ['status' => Application::STATUS_PENDING]);
 
         $response = $this->actingAs($admin)->get('/stamp_correction_request/approve/'.$application->id);
 
-        $response->assertNotFound();
+        $response->assertOk();
+        $response->assertViewIs('admin.admin-application-detail');
     }
 
     public function test_empty_application_list_renders_without_error(): void
