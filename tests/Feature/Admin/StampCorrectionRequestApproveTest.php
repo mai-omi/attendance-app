@@ -4,12 +4,46 @@ namespace Tests\Feature\Admin;
 
 use App\Models\Application;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class StampCorrectionRequestApproveTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_applications_requested_clock_in_column_is_not_null(): void
+    {
+        $record = $this->makePendingApplication(User::factory()->create())->attendanceRecord;
+
+        $this->expectException(QueryException::class);
+
+        DB::table('applications')->insert([
+            'attendance_record_id' => $record->id,
+            'user_id' => $record->user_id,
+            'status' => Application::STATUS_PENDING,
+            'requested_clock_in' => null,
+            'requested_clock_out' => '18:00:00',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    public function test_application_breaks_break_in_column_is_not_null(): void
+    {
+        $application = $this->makePendingApplication(User::factory()->create());
+
+        $this->expectException(QueryException::class);
+
+        DB::table('application_breaks')->insert([
+            'application_id' => $application->id,
+            'break_in' => null,
+            'break_out' => '13:00:00',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
 
     public function test_guest_is_redirected_to_login(): void
     {

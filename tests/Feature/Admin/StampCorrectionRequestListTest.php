@@ -138,6 +138,7 @@ class StampCorrectionRequestListTest extends TestCase
 
         return $record->applications()->create(array_merge([
             'user_id' => $user->id,
+            'requested_clock_in' => '09:00:00',
         ], $applicationAttributes));
     }
 }
