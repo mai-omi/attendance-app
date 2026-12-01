@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Tests\TestCase;
 
 class AttendanceShowTest extends TestCase
@@ -30,15 +31,22 @@ class AttendanceShowTest extends TestCase
         $response->assertRedirect("/attendance/detail/{$record->id}");
     }
 
-    public function test_admin_role_is_forbidden(): void
+    public function test_admin_only_authenticated_on_the_admin_guard_is_redirected_to_general_login(): void
     {
+        // This route sits behind the plain 'auth' middleware, which only checks the
+        // default ('web') guard. A real admin session only logs into the 'admin'
+        // guard (see Admin\AuthenticatedSessionController@store), so it never reaches
+        // this controller at all — the request is redirected to /login first. Using
+        // actingAs($admin, 'admin') would not reproduce this: it reassigns Laravel's
+        // default guard for the rest of the test, masking the real behavior.
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
         $user = User::factory()->create();
         $record = $user->attendanceRecords()->create(['date' => '2026-11-10', 'clock_in' => '09:00:00']);
+        Auth::guard('admin')->login($admin);
 
-        $response = $this->actingAs($admin)->get("/attendance/{$record->id}");
+        $response = $this->get("/attendance/{$record->id}");
 
-        $response->assertForbidden();
+        $response->assertRedirect('/login');
     }
 
     public function test_another_users_record_is_not_accessible(): void
@@ -48,6 +56,15 @@ class AttendanceShowTest extends TestCase
         $record = $other->attendanceRecords()->create(['date' => '2026-11-10', 'clock_in' => '09:00:00']);
 
         $response = $this->actingAs($user)->get("/attendance/{$record->id}");
+
+        $response->assertNotFound();
+    }
+
+    public function test_unknown_attendance_id_is_not_found(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user)->get('/attendance/999999');
 
         $response->assertNotFound();
     }
