@@ -14,6 +14,7 @@ class User extends Authenticatable
     use HasApiTokens, HasFactory, Notifiable;
 
     public const ROLE_GENERAL = 0;
+
     public const ROLE_ADMIN = 1;
 
     /**
@@ -51,6 +52,11 @@ class User extends Authenticatable
     public function isAdmin(): bool
     {
         return $this->role === self::ROLE_ADMIN;
+    }
+
+    public function getAdminStatusAttribute(): bool
+    {
+        return $this->isAdmin();
     }
 
     public function attendanceRecords(): HasMany

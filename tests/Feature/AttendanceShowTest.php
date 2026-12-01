@@ -31,14 +31,16 @@ class AttendanceShowTest extends TestCase
         $response->assertRedirect("/attendance/detail/{$record->id}");
     }
 
-    public function test_admin_only_authenticated_on_the_admin_guard_is_redirected_to_general_login(): void
+    public function test_admin_only_authenticated_on_the_admin_guard_is_forbidden(): void
     {
-        // This route sits behind the plain 'auth' middleware, which only checks the
-        // default ('web') guard. A real admin session only logs into the 'admin'
-        // guard (see Admin\AuthenticatedSessionController@store), so it never reaches
-        // this controller at all — the request is redirected to /login first. Using
-        // actingAs($admin, 'admin') would not reproduce this: it reassigns Laravel's
-        // default guard for the rest of the test, masking the real behavior.
+        // A real admin session only logs into the 'admin' guard (see
+        // Admin\AuthenticatedSessionController@store), never 'web'. The route's
+        // 'prefer-admin-guard' middleware makes Auth::check()/$request->user() (both
+        // guard-less, defaulting to 'web') resolve to the admin in that case, so the
+        // request reaches the controller and is forbidden there — rather than being
+        // redirected to /login by 'auth' for appearing unauthenticated on 'web'.
+        // actingAs($admin) alone would not reproduce a real admin session (it logs
+        // into the default guard directly), so the admin guard is used explicitly.
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
         $user = User::factory()->create();
         $record = $user->attendanceRecords()->create(['date' => '2026-11-10', 'clock_in' => '09:00:00']);
@@ -46,7 +48,7 @@ class AttendanceShowTest extends TestCase
 
         $response = $this->get("/attendance/{$record->id}");
 
-        $response->assertRedirect('/login');
+        $response->assertForbidden();
     }
 
     public function test_another_users_record_is_not_accessible(): void
