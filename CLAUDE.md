@@ -10,22 +10,39 @@
 
 ## 現在の実装状況
 
-全画面分のview・画面ごとのCSSはすでに存在しています（`resources/views/{user,admin}/*.blade.php`、`resources/css/{user,admin}/*.css`）が、バックエンドはまだ未実装です。
+基本要件（PG01〜PG13）のバックエンドはほぼ実装済みです。応用要件（メール認証・マイ勤怠レポート画面・公開API）は未着手です。
 
-- デフォルトの`App\Models\User`モデルと`app/Http/Controllers/Controller.php`以外、モデル・コントローラーは存在しません。
-- `routes/web.php`にはLaravel標準のwelcomeルートしかありません。
-- Laravel標準以外のマイグレーションは存在しません（`attendance_records`・`attendance_breaks`・`applications`・`application_breaks`テーブルは未作成）。
-- `FormRequest`クラスはまだ1つもありません。
-- `laravel/fortify`は`composer.json`に**入っていません**。設計上は一般ユーザー・管理者どちらのログイン／会員登録もFortifyが担う前提になっているため、ルーティングを組む前にFortifyの導入と、管理者用の2つ目のauthガードの設定が必要です。`config/auth.php`も現状はデフォルトの`web`ガードのみです。
-- `laravel/sanctum`は導入済みです（公開APIのトークン認証用）。
+- `laravel/fortify`導入済み。一般ユーザーの会員登録／ログインはFortify標準ルートに独自の`RegisterRequest`／`LoginRequest`をバインドし、登録ビューを`user.register`に差し替える形。管理者ログインは`Admin\AuthenticatedSessionController`＋`admin`ガード（`config/auth.php`に`web`と`admin`の2ガード設定済み）で別実装。
+- マイグレーション実装済み: `attendance_records`・`attendance_breaks`・`applications`・`application_breaks`（NOT NULL制約などはテーブル仕様書（生徒様入力用）シートと同期済み）。
+- モデル実装済み: `User`・`AttendanceRecord`・`AttendanceBreak`・`Application`・`ApplicationBreak`。
+- コントローラー実装済み: `AttendanceController`・`StampCorrectionRequestController`・`Admin\AttendanceController`・`Admin\StaffController`・`Admin\StampCorrectionRequestController`・`Admin\AuthenticatedSessionController`。
+- `FormRequest`実装済み: `StampCorrectionRequest`・`AdminLoginRequest`・`RegisterRequest`・`LoginRequest`。
+- `laravel/sanctum`導入済み（公開APIのトークン認証用、まだAPIルート自体は未実装）。
+- **CSV出力機能（FN045、`Admin\StaffController@exportCsv`、`POST /export`）は意図的に未実装**です。スタッフ別勤怠一覧画面（PG11）のblade自体には「CSV出力」ボタンが既に存在しますが、機能要件シート上FN045は赤字＝応用要件のため、基本要件の実装範囲には含めていません（押すと404になるのが現時点での既知の挙動。詳細は`docs/design/09-スタッフ別勤怠一覧画面（管理者）.md`）。応用要件に着手する際にこのルートを追加してください。
+- 提供blade repoの`advanced`ブランチは既に`resources/`へ移入済みです（`resources/views/reports/index.blade.php`・`resources/css/reports/index.css`としてマイ勤怠レポート画面（PG14）分のview/CSSが追加されています）。
 
 ## アーキテクチャ
 
 - **1つのアプリの中に一般ユーザー系・管理者系の2系統**: 一般ユーザー向け画面（レイアウトは`resources/views/layouts/app.blade.php`）と、`/admin/*`配下の管理者向け画面（レイアウトは`resources/views/layouts/admin-app.blade.php`）は、別々のLaravelアプリではなく、guard/roleで区別する形になっています。
-- **コントローラーはリソース・ドメイン単位で1つ**とし、管理者側はクラス名を変えるのではなく`Admin\`名前空間で分離: 一般ユーザー側は`AttendanceController`（出退勤・休憩・一覧・詳細/修正申請）と`StampCorrectionRequestController`（自分の申請一覧）、管理者側は`Admin\AttendanceController`・`Admin\StaffController`・`Admin\StampCorrectionRequestController`。
+- **コントローラーはリソース・ドメイン単位で1つ**とし、管理者側はクラス名を変えるのではなく`Admin\`名前空間で分離: 一般ユーザー側は`AttendanceController`（出退勤・休憩・一覧・詳細/修正申請・マイ勤怠レポート画面）・`StampCorrectionRequestController`（自分の申請一覧）、管理者側は`Admin\AttendanceController`・`Admin\StaffController`・`Admin\StampCorrectionRequestController`。
 - **意図的に共有しているルート**: `GET/POST /attendance/{id}`は一般ユーザー・管理者どちらのアクセスも単一の`AttendanceController@show`/`@update`で受け、ログインユーザーのroleで処理を分岐します。一般ユーザーの送信は`Application`（修正申請）を新規作成し、管理者の送信は`AttendanceRecord`を直接更新します。`GET /stamp_correction_request/list`も同様に、単一の`StampCorrectionRequestController@list`がroleで一般ユーザー向け・管理者向けのビューを出し分けます。これらはルーティングの不具合ではなく意図した設計です。
 - **モデル（予定）**: `User`（`role`カラムで一般ユーザー／管理者を区別）、`AttendanceRecord`、`AttendanceBreak`、`Application`（修正申請のレコードであり、`AttendanceRecord`を直接編集するものではない）、`ApplicationBreak`。
-- **公開API**（応用要件）は`routes/api.php`と`app/Http/Controllers/Api/V1/`配下に置き、Web側のコントローラーとは分離。Sanctumで認証する（`auth:sanctum`は書き込み系エンドポイントのみに適用し、読み取り系は未認証でアクセス可）。
+- **公開API**（応用要件）は`routes/api.php`と`app/Http/Controllers/Api/V1/`配下に置き、Web側のコントローラーとは分離。Sanctumで認証する（`auth:sanctum`は書き込み系エンドポイントのみに適用し、読み取り系は未認証でアクセス可）。具体的なクラス名・挙動は要件シートの「API仕様書（応用）」シート（生徒入力不要、コーチ側で記入済みの完成仕様）を参照。詳細は下記「応用要件」セクション参照。
+
+## 応用要件（次のフェーズ）
+
+基本要件（PG01〜PG13）の実装がひと通り終わった後に着手するフェーズです。要件シートの機能要件シート上は赤字／★で示されており、着手順はコーチとの合意次第ですが、要件シート自体に「基本機能の開発が終了次第、応用機能の開発に着手してください」と明記されています。
+
+- **提供blade repoの`advanced`ブランチへの再移入**: 基本フェーズで`basic`ブランチを移入したのと同じ要領で、応用フェーズ開始時に`advanced`ブランチの`resources/`を改めて上書きコピーする工程が要件シートに明記されています（`git clone -b advanced https://github.com/coachtech-prepared-file/Preparedblade-mockcase-Attendance.git`）。このリポジトリの`resources/views/reports/`・`resources/css/reports/`は、その移入がすでに行われた結果です。
+- **マイ勤怠レポート画面（PG14、一般ユーザー、`/attendance/report`、FN052〜FN056）**: 認証必須（未認証は`/login`にリダイレクト）。ログインユーザー自身の過去6ヶ月分の勤怠を集計し、①基本サマリー（総労働時間・総残業時間・平均労働時間/日）②月次推移（月別の労働時間・残業時間、データがない月は0）③異常検知（当月の遅刻回数・早退回数・長時間労働回数）を表示する。勤怠データが0件のユーザーでも落ちずに0件／空配列を返すこと。コントローラーは既存の`AttendanceController`に`report`アクションを追加する形に決定（新規クラスは作らず、出退勤系と同じ一般ユーザー向けコントローラーにまとめる）。
+- **メール認証機能（テストケース一覧シートの★項目、FN005関連）**: 会員登録後に認証メールを送信し、メール認証完了後に勤怠登録画面へ遷移する動線。Fortifyのメール認証機能（`MustVerifyEmail`、`verified`ミドルウェアなど）を使う想定。基本フェーズではこの導線を実装しなかった場合の代替動線（登録直後に即座に勤怠登録画面へ）が許容されている。
+- **公開API（API仕様書（応用）シート、AP01〜AP06）**: `routes/api.php`に`Api\V1\AttendanceRecordController`の`index`/`show`/`store`/`update`/`destroy`を実装。
+  - 読み取り系（`GET /api/v1/attendance-records`、`GET /api/v1/attendance-records/{attendanceRecord}`）は認証不要。書き込み系（`POST`/`PUT`/`PATCH`/`DELETE`）は`auth:sanctum`必須、更新・削除はさらに`AttendanceRecordPolicy`（`before()`で管理者は無条件許可、それ以外は本人のみ`update`/`delete`許可）で認可する。
+  - FormRequest: `Api\V1\IndexAttendanceRecordRequest`（`user_id`/`date`/`month`/`page`/`per_page`、すべて`nullable`、`per_page`は`max:100`）、`Api\V1\StoreAttendanceRecordRequest`、`Api\V1\UpdateAttendanceRecordRequest`（`date`のunique判定は自身を除外）。
+  - レスポンスは`AttendanceRecordResource`で統一（一覧・詳細共用、`whenLoaded('breaks')`/`whenLoaded('applications')`で関連の有無を出し分け）。`index`は`AttendanceRecord::with('user', 'breaks')`を`latest('date')->paginate()`し、`AttendanceRecordResource::collection()`で返す（`data`/`links`/`meta`が自動付与される）。
+  - エラーレスポンスは`api/*`パス限定で独自フォーマット: `ModelNotFoundException`→404 `{"error": "勤怠情報が見つかりませんでした。"}`、`AuthorizationException`→403 `{"error": "この操作を実行する権限がありません。"}`、`ValidationException`→422 `{"message": "...", "errors": {...}}`、`AuthenticationException`→401 `{"message": "Unauthenticated."}`。
+- **CSV出力機能（FN045、`Admin\StaffController@exportCsv`、`POST /export`）**: 上記「現在の実装状況」に記載の通り、応用要件としてこのフェーズで実装する。
+- **コーディング規約の強化（応用要件から適用。開発プロセスシートに明記）**: 基本フェーズでは型宣言は必須ではなかったが、応用フェーズからはControllers・Models・FormRequests・Policiesの全メソッドに引数・戻り値の型を明示する（モデルのリレーションメソッドも`HasMany`/`BelongsTo`等の具体的な戻り値型を宣言）。さらに主要メソッドへのPHPDoc、`foreach`ではなく`map`/`filter`/`groupBy`/`flatMap`などCollectionメソッドの活用（特にマイ勤怠レポート機能で徹底）、N+1対策としてのEager Loading（`Api\V1\AttendanceRecordController@index`・管理者の勤怠一覧取得・マイ勤怠レポート集計の3箇所が名指しされている）、テストケース一覧シートの応用項目に対応するPHPUnitテストの追加が求められる。
 
 ## よく使うコマンド
 
