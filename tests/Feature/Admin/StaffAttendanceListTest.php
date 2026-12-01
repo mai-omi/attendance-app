@@ -85,6 +85,71 @@ class StaffAttendanceListTest extends TestCase
         });
     }
 
+    public function test_overnight_shift_is_treated_as_crossing_into_the_next_day(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $staff = User::factory()->create(['role' => User::ROLE_GENERAL]);
+        $today = Carbon::today();
+        $record = $staff->attendanceRecords()->create([
+            'date' => $today->toDateString(),
+            'clock_in' => '23:50:00',
+            'clock_out' => '00:10:00',
+        ]);
+
+        $response = $this->actingAs($admin, 'admin')->get("/admin/attendance/staff/{$staff->id}");
+
+        $response->assertViewHas('formattedAttendanceRecords', function ($rows) use ($record) {
+            $row = $rows->firstWhere('id', $record->id);
+
+            return $row && $row['total_time'] === '00:20:00';
+        });
+    }
+
+    public function test_overnight_break_is_treated_as_crossing_into_the_next_day(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $staff = User::factory()->create(['role' => User::ROLE_GENERAL]);
+        $today = Carbon::today();
+        $record = $staff->attendanceRecords()->create([
+            'date' => $today->toDateString(),
+            'clock_in' => '22:00:00',
+            'clock_out' => '02:00:00',
+        ]);
+        $record->attendanceBreaks()->create([
+            'break_in' => '23:30:00',
+            'break_out' => '00:30:00',
+        ]);
+
+        $response = $this->actingAs($admin, 'admin')->get("/admin/attendance/staff/{$staff->id}");
+
+        $response->assertViewHas('formattedAttendanceRecords', function ($rows) use ($record) {
+            $row = $rows->firstWhere('id', $record->id);
+
+            // 22:00 -> next day 02:00 is 4h, minus a 1h overnight break = 3h.
+            return $row && $row['total_break_time'] === '01:00:00' && $row['total_time'] === '03:00:00';
+        });
+    }
+
+    public function test_total_break_time_is_null_when_the_record_has_no_breaks(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $staff = User::factory()->create(['role' => User::ROLE_GENERAL]);
+        $today = Carbon::today();
+        $record = $staff->attendanceRecords()->create([
+            'date' => $today->toDateString(),
+            'clock_in' => '09:00:00',
+            'clock_out' => '18:00:00',
+        ]);
+
+        $response = $this->actingAs($admin, 'admin')->get("/admin/attendance/staff/{$staff->id}");
+
+        $response->assertViewHas('formattedAttendanceRecords', function ($rows) use ($record) {
+            $row = $rows->firstWhere('id', $record->id);
+
+            return $row && $row['total_break_time'] === null && $row['total_time'] === '09:00:00';
+        });
+    }
+
     public function test_current_month_is_displayed_by_default(): void
     {
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);

@@ -70,12 +70,9 @@ class StaffController extends Controller
 
         $totalTime = null;
         if ($record && $record->clock_in && $record->clock_out) {
-            $clockIn = Carbon::parse($record->clock_in);
-            $clockOut = Carbon::parse($record->clock_out);
-            $workSeconds = $clockOut->greaterThan($clockIn)
-                ? $clockIn->diffInSeconds($clockOut) - $breakSeconds
-                : 0;
-            $totalTime = $this->formatDuration(max($workSeconds, 0));
+            [$clockIn, $clockOut] = $this->resolveInterval($record->clock_in, $record->clock_out);
+            $workSeconds = max($clockIn->diffInSeconds($clockOut) - $breakSeconds, 0);
+            $totalTime = $this->formatDuration($workSeconds);
         }
 
         return [
@@ -83,18 +80,43 @@ class StaffController extends Controller
             'date' => $day->translatedFormat('n/j(D)'),
             'clock_in' => $this->formatTime($record?->clock_in),
             'clock_out' => $this->formatTime($record?->clock_out),
-            'total_break_time' => $record ? $this->formatDuration($breakSeconds) : null,
+            'total_break_time' => ($record && $record->attendanceBreaks->isNotEmpty())
+                ? $this->formatDuration($breakSeconds)
+                : null,
             'total_time' => $totalTime,
         ];
     }
 
     private function totalBreakSeconds(AttendanceRecord $record): int
     {
-        return $record->attendanceBreaks->sum(
-            fn (AttendanceBreak $break) => $break->break_out
-                ? Carbon::parse($break->break_in)->diffInSeconds(Carbon::parse($break->break_out))
-                : 0
-        );
+        return $record->attendanceBreaks->sum(function (AttendanceBreak $break) {
+            if (! $break->break_out) {
+                return 0;
+            }
+
+            [$breakIn, $breakOut] = $this->resolveInterval($break->break_in, $break->break_out);
+
+            return $breakIn->diffInSeconds($breakOut);
+        });
+    }
+
+    /**
+     * Anchors two bare time-of-day strings to the same date, rolling the end
+     * time to the next day when it is earlier than the start time (an
+     * overnight shift or break).
+     *
+     * @return array{0: Carbon, 1: Carbon}
+     */
+    private function resolveInterval(string $start, string $end): array
+    {
+        $startAt = Carbon::parse($start);
+        $endAt = Carbon::parse($end);
+
+        if ($endAt->lessThan($startAt)) {
+            $endAt->addDay();
+        }
+
+        return [$startAt, $endAt];
     }
 
     private function formatDuration(int $seconds): string
