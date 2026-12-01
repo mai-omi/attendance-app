@@ -21,7 +21,7 @@ Route::get('/', function () {
     return view('welcome');
 });
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['prefer-admin-guard', 'auth'])->group(function () {
     Route::get('attendance', [AttendanceController::class, 'index'])->name('attendance.index');
     Route::post('attendance', [AttendanceController::class, 'store']);
     Route::get('attendance/list', [AttendanceController::class, 'list'])->name('attendance.list');
@@ -34,7 +34,7 @@ Route::middleware('auth')->group(function () {
         ->name('application.show');
 });
 
-Route::prefix('admin')->group(function () {
+Route::prefix('admin')->middleware('prefer-admin-guard')->group(function () {
     Route::middleware('guest:admin')->group(function () {
         Route::get('login', [AuthenticatedSessionController::class, 'create'])->name('admin.login');
         Route::post('login', [AuthenticatedSessionController::class, 'store']);

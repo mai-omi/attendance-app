@@ -26,13 +26,13 @@ class ApplicationShowTest extends TestCase
         $response->assertRedirect('/login');
     }
 
-    public function test_admin_only_authenticated_on_the_admin_guard_is_redirected_to_general_login(): void
+    public function test_admin_only_authenticated_on_the_admin_guard_is_forbidden(): void
     {
-        // See the equivalent test in AttendanceShowTest: this route sits behind the
-        // plain 'auth' (web-guard) middleware, so a real admin session (which only
-        // logs into the 'admin' guard) never reaches the controller — it is
-        // redirected to /login first. actingAs($admin, 'admin') would not reproduce
-        // this, since it quietly reassigns the default guard for the test.
+        // See the equivalent test in AttendanceShowTest: the route's
+        // 'prefer-admin-guard' middleware makes a real admin-guard-only session
+        // resolve correctly through the guard-less Auth::check()/$request->user(),
+        // so it reaches the controller and is forbidden there, not redirected to
+        // /login. actingAs($admin) alone would not reproduce a real admin session.
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
         $user = User::factory()->create();
         $record = $user->attendanceRecords()->create(['date' => '2026-11-10', 'clock_in' => '09:00:00']);
@@ -44,7 +44,7 @@ class ApplicationShowTest extends TestCase
 
         $response = $this->get("/application/{$application->id}");
 
-        $response->assertRedirect('/login');
+        $response->assertForbidden();
     }
 
     public function test_redirects_to_the_attendance_detail_screen_for_the_linked_record(): void
