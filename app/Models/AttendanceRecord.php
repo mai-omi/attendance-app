@@ -67,6 +67,22 @@ class AttendanceRecord extends Model
         return $this->formatSecondsAsTime(max($clockIn->diffInSeconds($clockOut) - $this->totalBreakSeconds(), 0));
     }
 
+    /**
+     * Worked minutes for the day, or null if the shift isn't complete yet
+     * (no clock_out). Same calculation as total_time, without formatting it
+     * as a string first, for callers that need to sum/average it.
+     */
+    public function workMinutes(): ?int
+    {
+        if (! $this->clock_in || ! $this->clock_out) {
+            return null;
+        }
+
+        [$clockIn, $clockOut] = $this->resolveInterval($this->clock_in, $this->clock_out);
+
+        return intdiv(max($clockIn->diffInSeconds($clockOut) - $this->totalBreakSeconds(), 0), 60);
+    }
+
     private function totalBreakSeconds(): int
     {
         return $this->attendanceBreaks->sum(function (AttendanceBreak $break) {

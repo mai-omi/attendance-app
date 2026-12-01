@@ -13,6 +13,7 @@ use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -78,6 +79,31 @@ class AttendanceController extends Controller
             'previousMonth' => $date->copy()->subMonth()->format('Y-m'),
             'nextMonth' => $date->copy()->addMonth()->format('Y-m'),
             'formattedAttendanceRecords' => $formattedAttendanceRecords,
+        ]);
+    }
+
+    public function report(Request $request): View
+    {
+        $user = $this->generalUser($request);
+
+        $start = Carbon::today()->subMonths(5)->startOfMonth();
+        $end = Carbon::today()->endOfMonth();
+
+        $records = $user->attendanceRecords()
+            ->with('attendanceBreaks')
+            ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
+            ->get();
+
+        $completed = $records->filter(fn (AttendanceRecord $r) => $r->workMinutes() !== null);
+        $currentMonthKey = Carbon::today()->format('Y-m');
+        $currentMonthRecords = $records->filter(
+            fn (AttendanceRecord $r) => $r->date->format('Y-m') === $currentMonthKey
+        );
+
+        return view('reports.index', [
+            'summary' => $this->buildReportSummary($completed),
+            'monthlyTrend' => $this->buildMonthlyTrend($completed, $start),
+            'anomalies' => $this->buildAnomalies($currentMonthRecords),
         ]);
     }
 
@@ -219,6 +245,56 @@ class AttendanceController extends Controller
         } catch (\Throwable) {
             return Carbon::today()->startOfMonth();
         }
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function buildReportSummary(Collection $completed): array
+    {
+        $totalWorkMinutes = $completed->sum(fn (AttendanceRecord $r) => $r->workMinutes());
+        $totalOvertimeMinutes = $completed->sum(fn (AttendanceRecord $r) => max($r->workMinutes() - 8 * 60, 0));
+
+        return [
+            'total_work_minutes' => $totalWorkMinutes,
+            'total_overtime_minutes' => $totalOvertimeMinutes,
+            'avg_work_minutes' => $completed->isNotEmpty() ? intdiv($totalWorkMinutes, $completed->count()) : 0,
+        ];
+    }
+
+    /**
+     * @return Collection<int, array<string, int|string>>
+     */
+    private function buildMonthlyTrend(Collection $completed, Carbon $start): Collection
+    {
+        $byMonth = $completed->groupBy(fn (AttendanceRecord $r) => $r->date->format('Y-m'));
+
+        return collect(CarbonPeriod::create($start, '1 month', $start->copy()->addMonths(5)))
+            ->map(function (Carbon $month) use ($byMonth) {
+                $monthRecords = $byMonth->get($month->format('Y-m'), collect());
+
+                return [
+                    'month' => $month->format('Y/m'),
+                    'work_minutes' => $monthRecords->sum(fn (AttendanceRecord $r) => $r->workMinutes()),
+                    'overtime_minutes' => $monthRecords->sum(fn (AttendanceRecord $r) => max($r->workMinutes() - 8 * 60, 0)),
+                ];
+            });
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function buildAnomalies(Collection $currentMonthRecords): array
+    {
+        return [
+            'late_count' => $currentMonthRecords->filter(fn (AttendanceRecord $r) => $r->clock_in > '09:00:00')->count(),
+            'early_leave_count' => $currentMonthRecords->filter(
+                fn (AttendanceRecord $r) => $r->clock_out !== null && $r->clock_out < '18:00:00'
+            )->count(),
+            'long_work_count' => $currentMonthRecords->filter(
+                fn (AttendanceRecord $r) => $r->workMinutes() !== null && $r->workMinutes() > 10 * 60
+            )->count(),
+        ];
     }
 
     /**
