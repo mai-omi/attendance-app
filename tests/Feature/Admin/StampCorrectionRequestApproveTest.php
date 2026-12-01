@@ -30,6 +30,23 @@ class StampCorrectionRequestApproveTest extends TestCase
         ]);
     }
 
+    public function test_applications_requested_clock_out_column_is_not_null(): void
+    {
+        $record = $this->makePendingApplication(User::factory()->create())->attendanceRecord;
+
+        $this->expectException(QueryException::class);
+
+        DB::table('applications')->insert([
+            'attendance_record_id' => $record->id,
+            'user_id' => $record->user_id,
+            'status' => Application::STATUS_PENDING,
+            'requested_clock_in' => '09:00:00',
+            'requested_clock_out' => null,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
     public function test_application_breaks_break_in_column_is_not_null(): void
     {
         $application = $this->makePendingApplication(User::factory()->create());

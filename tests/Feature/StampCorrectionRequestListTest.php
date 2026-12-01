@@ -36,6 +36,7 @@ class StampCorrectionRequestListTest extends TestCase
             'user_id' => $user->id,
             'status' => Application::STATUS_PENDING,
             'requested_clock_in' => '09:00:00',
+            'requested_clock_out' => '18:00:00',
             'requested_comment' => '電車遅延のため',
         ]);
 
@@ -57,6 +58,7 @@ class StampCorrectionRequestListTest extends TestCase
             'user_id' => $user->id,
             'status' => Application::STATUS_APPROVED,
             'requested_clock_in' => '09:00:00',
+            'requested_clock_out' => '18:00:00',
             'approved_at' => now(),
         ]);
 
@@ -77,6 +79,7 @@ class StampCorrectionRequestListTest extends TestCase
             'user_id' => $user->id,
             'status' => Application::STATUS_PENDING,
             'requested_clock_in' => '09:00:00',
+            'requested_clock_out' => '18:00:00',
             'requested_comment' => '電車遅延のため',
         ]);
 
@@ -100,6 +103,7 @@ class StampCorrectionRequestListTest extends TestCase
             'user_id' => $user->id,
             'status' => Application::STATUS_PENDING,
             'requested_clock_in' => '09:00:00',
+            'requested_clock_out' => '18:00:00',
         ]);
 
         $response = $this->actingAs($user)->get('/stamp_correction_request/list');
@@ -120,6 +124,7 @@ class StampCorrectionRequestListTest extends TestCase
             'user_id' => $other->id,
             'status' => Application::STATUS_PENDING,
             'requested_clock_in' => '09:00:00',
+            'requested_clock_out' => '18:00:00',
         ]);
 
         $response = $this->actingAs($user)->get('/stamp_correction_request/list');

@@ -14,7 +14,7 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained();
             $table->tinyInteger('status')->default(0);
             $table->time('requested_clock_in');
-            $table->time('requested_clock_out')->nullable();
+            $table->time('requested_clock_out');
             $table->string('requested_comment')->nullable();
             $table->timestamp('approved_at')->nullable();
             $table->timestamps();
