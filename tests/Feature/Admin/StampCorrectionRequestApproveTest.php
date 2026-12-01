@@ -181,6 +181,27 @@ class StampCorrectionRequestApproveTest extends TestCase
         $this->assertSame('2026-01-01 00:00:00', $application->approved_at->format('Y-m-d H:i:s'));
     }
 
+    public function test_approve_locks_the_application_row_before_checking_its_status(): void
+    {
+        // The pending/approved check has to happen against a row-locked read
+        // inside the same transaction that applies the change, not a read taken
+        // before the transaction starts — otherwise two concurrent approvals
+        // can both see "pending" and both re-apply the update.
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $application = $this->makePendingApplication(User::factory()->create());
+
+        DB::enableQueryLog();
+        $this->actingAs($admin)->post("/stamp_correction_request/approve/{$application->id}");
+        $log = DB::getQueryLog();
+        DB::flushQueryLog();
+
+        $lockedApplicationRead = collect($log)->contains(
+            fn (array $entry) => str_contains($entry['query'], 'select * from `applications`')
+                && str_contains(strtolower($entry['query']), 'for update')
+        );
+        $this->assertTrue($lockedApplicationRead, 'approve() should read the application with lockForUpdate()');
+    }
+
     public function test_approve_ignores_the_posted_body(): void
     {
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);

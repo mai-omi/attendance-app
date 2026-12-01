@@ -31,36 +31,40 @@ class StampCorrectionRequestController extends Controller
     {
         $this->adminOnly($request);
 
-        if ($application->status === Application::STATUS_PENDING) {
-            DB::transaction(function () use ($application) {
-                $attendanceRecord = $application->attendanceRecord;
+        DB::transaction(function () use ($application) {
+            $locked = Application::whereKey($application->id)->lockForUpdate()->first();
 
-                $attendanceRecord->update([
-                    'clock_in' => $application->requested_clock_in,
-                    'clock_out' => $application->requested_clock_out,
-                    'comment' => $application->requested_comment,
-                ]);
+            if ($locked->status !== Application::STATUS_PENDING) {
+                return;
+            }
 
-                $attendanceRecord->attendanceBreaks()->delete();
+            $attendanceRecord = $locked->attendanceRecord;
 
-                $breaks = $application->proposalBreaks;
-                if ($breaks->isNotEmpty()) {
-                    $now = now();
-                    AttendanceBreak::insert($breaks->map(fn ($break) => [
-                        'attendance_record_id' => $attendanceRecord->id,
-                        'break_in' => $break->break_in,
-                        'break_out' => $break->break_out,
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ])->all());
-                }
+            $attendanceRecord->update([
+                'clock_in' => $locked->requested_clock_in,
+                'clock_out' => $locked->requested_clock_out,
+                'comment' => $locked->requested_comment,
+            ]);
 
-                $application->update([
-                    'status' => Application::STATUS_APPROVED,
-                    'approved_at' => now(),
-                ]);
-            });
-        }
+            $attendanceRecord->attendanceBreaks()->delete();
+
+            $breaks = $locked->proposalBreaks;
+            if ($breaks->isNotEmpty()) {
+                $now = now();
+                AttendanceBreak::insert($breaks->map(fn ($break) => [
+                    'attendance_record_id' => $attendanceRecord->id,
+                    'break_in' => $break->break_in,
+                    'break_out' => $break->break_out,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ])->all());
+            }
+
+            $locked->update([
+                'status' => Application::STATUS_APPROVED,
+                'approved_at' => now(),
+            ]);
+        });
 
         return redirect("/stamp_correction_request/approve/{$application->id}");
     }
