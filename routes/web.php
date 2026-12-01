@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AttendanceController as AdminAttendanceController;
 use App\Http\Controllers\Admin\AuthenticatedSessionController;
+use App\Http\Controllers\Admin\StaffController as AdminStaffController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\StampCorrectionRequestController;
 use Illuminate\Support\Facades\Route;
@@ -45,5 +46,7 @@ Route::prefix('admin')->middleware('prefer-admin-guard')->group(function () {
             ->name('admin.logout');
         Route::get('attendance/list', [AdminAttendanceController::class, 'list'])
             ->name('admin.attendance.list');
+        Route::get('staff/list', [AdminStaffController::class, 'list'])
+            ->name('admin.staff.list');
     });
 });
