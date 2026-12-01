@@ -13,7 +13,7 @@ return new class extends Migration
             $table->foreignId('attendance_record_id')->constrained();
             $table->foreignId('user_id')->constrained();
             $table->tinyInteger('status')->default(0);
-            $table->time('requested_clock_in')->nullable();
+            $table->time('requested_clock_in');
             $table->time('requested_clock_out')->nullable();
             $table->string('requested_comment')->nullable();
             $table->timestamp('approved_at')->nullable();

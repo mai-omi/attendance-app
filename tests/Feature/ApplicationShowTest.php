@@ -19,6 +19,7 @@ class ApplicationShowTest extends TestCase
         $application = $record->applications()->create([
             'user_id' => $user->id,
             'status' => Application::STATUS_PENDING,
+            'requested_clock_in' => '09:00:00',
         ]);
 
         $response = $this->get("/application/{$application->id}");
@@ -39,6 +40,7 @@ class ApplicationShowTest extends TestCase
         $application = $record->applications()->create([
             'user_id' => $user->id,
             'status' => Application::STATUS_PENDING,
+            'requested_clock_in' => '09:00:00',
         ]);
         Auth::guard('admin')->login($admin);
 
@@ -54,6 +56,7 @@ class ApplicationShowTest extends TestCase
         $application = $record->applications()->create([
             'user_id' => $user->id,
             'status' => Application::STATUS_PENDING,
+            'requested_clock_in' => '09:00:00',
         ]);
 
         $response = $this->actingAs($user)->get("/application/{$application->id}");
@@ -68,6 +71,7 @@ class ApplicationShowTest extends TestCase
         $application = $record->applications()->create([
             'user_id' => $user->id,
             'status' => Application::STATUS_APPROVED,
+            'requested_clock_in' => '09:00:00',
             'approved_at' => now(),
         ]);
 
@@ -84,6 +88,7 @@ class ApplicationShowTest extends TestCase
         $application = $record->applications()->create([
             'user_id' => $other->id,
             'status' => Application::STATUS_PENDING,
+            'requested_clock_in' => '09:00:00',
         ]);
 
         $response = $this->actingAs($user)->get("/application/{$application->id}");

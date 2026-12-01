@@ -23,8 +23,8 @@ class StampCorrectionRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'new_clock_in' => ['nullable', 'string'],
-            'new_clock_out' => ['nullable', 'string'],
+            'new_clock_in' => ['required', 'string'],
+            'new_clock_out' => ['required', 'string'],
             'new_break_in' => ['array'],
             'new_break_in.*' => ['nullable', 'string'],
             'new_break_out' => ['array'],
@@ -39,6 +39,8 @@ class StampCorrectionRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'new_clock_in.required' => '出勤時間を入力してください',
+            'new_clock_out.required' => '退勤時間を入力してください',
             'comment.required' => '備考を記入してください',
         ];
     }
@@ -56,6 +58,12 @@ class StampCorrectionRequest extends FormRequest
             foreach ($this->submittedBreaks() as $index => $break) {
                 $breakIn = $break['break_in'];
                 $breakOut = $break['break_out'];
+
+                if (! $breakIn && $breakOut) {
+                    $validator->errors()->add("new_break_in.$index", '休憩開始時間を入力してください');
+
+                    continue;
+                }
 
                 if ($breakIn && (($clockIn && $breakIn < $clockIn) || ($clockOut && $breakIn > $clockOut))) {
                     $validator->errors()->add("new_break_in.$index", '休憩時間が不適切な値です');

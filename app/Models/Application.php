@@ -58,4 +58,24 @@ class Application extends Model
     {
         return $this->created_at;
     }
+
+    public function getNewDateAttribute(): Carbon
+    {
+        return $this->attendanceRecord->date;
+    }
+
+    public function getNewClockInAttribute(): string
+    {
+        return $this->formatTime($this->requested_clock_in);
+    }
+
+    public function getNewClockOutAttribute(): string
+    {
+        return $this->formatTime($this->requested_clock_out);
+    }
+
+    private function formatTime(?string $time): string
+    {
+        return $time ? Carbon::parse($time)->format('H:i') : '';
+    }
 }

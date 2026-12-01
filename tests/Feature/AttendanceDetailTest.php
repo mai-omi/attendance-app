@@ -145,6 +145,53 @@ class AttendanceDetailTest extends TestCase
         $response->assertInvalid(['new_break_out.0' => '休憩時間もしくは退勤時間が不適切な値です']);
     }
 
+    public function test_clock_in_is_required(): void
+    {
+        $user = User::factory()->create();
+        $record = $this->makeRecord($user, ['clock_in' => '09:00:00', 'clock_out' => '18:00:00']);
+
+        $response = $this->actingAs($user)->post("/attendance/{$record->id}", [
+            'new_clock_in' => '',
+            'new_clock_out' => '18:00',
+            'comment' => '遅延',
+        ]);
+
+        $response->assertInvalid(['new_clock_in' => '出勤時間を入力してください']);
+        $this->assertDatabaseCount('applications', 0);
+    }
+
+    public function test_clock_out_is_required(): void
+    {
+        $user = User::factory()->create();
+        $record = $this->makeRecord($user, ['clock_in' => '09:00:00', 'clock_out' => '18:00:00']);
+
+        $response = $this->actingAs($user)->post("/attendance/{$record->id}", [
+            'new_clock_in' => '09:00',
+            'new_clock_out' => '',
+            'comment' => '遅延',
+        ]);
+
+        $response->assertInvalid(['new_clock_out' => '退勤時間を入力してください']);
+        $this->assertDatabaseCount('applications', 0);
+    }
+
+    public function test_break_out_without_break_in_is_rejected(): void
+    {
+        $user = User::factory()->create();
+        $record = $this->makeRecord($user, ['clock_in' => '09:00:00', 'clock_out' => '18:00:00']);
+
+        $response = $this->actingAs($user)->post("/attendance/{$record->id}", [
+            'new_clock_in' => '09:00',
+            'new_clock_out' => '18:00',
+            'new_break_in' => [''],
+            'new_break_out' => ['13:00'],
+            'comment' => '遅延',
+        ]);
+
+        $response->assertInvalid(['new_break_in.0' => '休憩開始時間を入力してください']);
+        $this->assertDatabaseCount('applications', 0);
+    }
+
     public function test_comment_is_required(): void
     {
         $user = User::factory()->create();
