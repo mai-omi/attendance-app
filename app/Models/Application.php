@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 class Application extends Model
 {
@@ -41,5 +42,20 @@ class Application extends Model
     public function proposalBreaks(): HasMany
     {
         return $this->hasMany(ApplicationBreak::class);
+    }
+
+    public function getApprovalStatusAttribute(): string
+    {
+        return $this->status === self::STATUS_APPROVED ? '承認済み' : '承認待ち';
+    }
+
+    public function getCommentAttribute(): ?string
+    {
+        return $this->requested_comment;
+    }
+
+    public function getApplicationDateAttribute(): Carbon
+    {
+        return $this->created_at;
     }
 }
