@@ -57,3 +57,7 @@ Route::prefix('admin')->middleware('prefer-admin-guard')->group(function () {
             ->name('admin.attendance.staff');
     });
 });
+
+Route::post('export', [AdminStaffController::class, 'exportCsv'])
+    ->middleware(['prefer-admin-guard', 'auth:admin'])
+    ->name('admin.staff.export');
