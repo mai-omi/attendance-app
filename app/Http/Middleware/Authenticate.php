@@ -16,6 +16,8 @@ class Authenticate extends Middleware
             return null;
         }
 
-        return $request->is('admin/*') ? route('admin.login') : route('login');
+        return str_starts_with((string) $request->route()?->getName(), 'admin.')
+            ? route('admin.login')
+            : route('login');
     }
 }

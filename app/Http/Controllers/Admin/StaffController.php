@@ -9,7 +9,9 @@ use App\Models\User;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StaffController extends Controller
 {
@@ -22,20 +24,9 @@ class StaffController extends Controller
 
     public function attendanceList(Request $request, User $user): View
     {
-        $date = $this->resolveTargetMonth($request);
+        $date = $this->resolveTargetMonth($request->query('date'));
 
-        $recordsByDate = $user->attendanceRecords()
-            ->with('attendanceBreaks')
-            ->whereYear('date', $date->year)
-            ->whereMonth('date', $date->month)
-            ->get()
-            ->keyBy(fn (AttendanceRecord $record) => $record->date->toDateString());
-
-        $period = CarbonPeriod::create($date->copy(), $date->copy()->endOfMonth());
-
-        $formattedAttendanceRecords = collect($period)->map(
-            fn (Carbon $day) => $this->formatDayRow($day, $recordsByDate->get($day->toDateString()))
-        );
+        $formattedAttendanceRecords = $this->buildFormattedRows($user, $date);
 
         return view('admin.staff-attendance-list', [
             'user' => $user,
@@ -46,16 +37,65 @@ class StaffController extends Controller
         ]);
     }
 
-    private function resolveTargetMonth(Request $request): Carbon
+    public function exportCsv(Request $request): StreamedResponse
     {
-        $date = $request->query('date');
+        $user = User::find($request->input('user_id'));
 
-        if (! is_string($date) || $date === '') {
+        if (! $user) {
+            abort(404);
+        }
+
+        $date = $this->resolveTargetMonth($request->input('year_month'));
+        $rows = $this->buildFormattedRows($user, $date);
+
+        $filename = "attendance_{$user->id}_{$date->format('Y-m')}.csv";
+
+        return response()->streamDownload(function () use ($rows) {
+            $output = fopen('php://output', 'w');
+            fwrite($output, "\xEF\xBB\xBF");
+            fputcsv($output, ['日付', '出勤', '退勤', '休憩', '合計']);
+
+            foreach ($rows as $row) {
+                fputcsv($output, [
+                    $row['date'],
+                    $row['clock_in'],
+                    $row['clock_out'],
+                    $this->toHoursAndMinutes($row['total_break_time']),
+                    $this->toHoursAndMinutes($row['total_time']),
+                ]);
+            }
+
+            fclose($output);
+        }, $filename, ['Content-Type' => 'text/csv']);
+    }
+
+    /**
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function buildFormattedRows(User $user, Carbon $date): Collection
+    {
+        $recordsByDate = $user->attendanceRecords()
+            ->with('attendanceBreaks')
+            ->whereYear('date', $date->year)
+            ->whereMonth('date', $date->month)
+            ->get()
+            ->keyBy(fn (AttendanceRecord $record) => $record->date->toDateString());
+
+        $period = CarbonPeriod::create($date->copy(), $date->copy()->endOfMonth());
+
+        return collect($period)->map(
+            fn (Carbon $day) => $this->formatDayRow($day, $recordsByDate->get($day->toDateString()))
+        );
+    }
+
+    private function resolveTargetMonth(mixed $value): Carbon
+    {
+        if (! is_string($value) || $value === '') {
             return Carbon::today()->startOfMonth();
         }
 
         try {
-            return Carbon::parse($date)->startOfMonth();
+            return Carbon::parse($value)->startOfMonth();
         } catch (\Throwable) {
             return Carbon::today()->startOfMonth();
         }
@@ -122,6 +162,22 @@ class StaffController extends Controller
     private function formatDuration(int $seconds): string
     {
         return sprintf('%02d:%02d:%02d', intdiv($seconds, 3600), intdiv($seconds % 3600, 60), $seconds % 60);
+    }
+
+    /**
+     * Matches the blade's `Carbon::parse($duration)->format('G:i')` display
+     * (no leading zero on the hour, seconds dropped) without re-parsing a
+     * string that `formatDuration()` already built from known-good parts.
+     */
+    private function toHoursAndMinutes(?string $duration): string
+    {
+        if (! $duration) {
+            return '';
+        }
+
+        [$hours, $minutes] = explode(':', $duration);
+
+        return ((int) $hours).':'.$minutes;
     }
 
     private function formatTime(?string $time): string
