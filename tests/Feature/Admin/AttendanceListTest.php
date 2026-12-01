@@ -96,6 +96,49 @@ class AttendanceListTest extends TestCase
         });
     }
 
+    public function test_overnight_shift_is_treated_as_crossing_into_the_next_day(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $staff = User::factory()->create(['role' => User::ROLE_GENERAL]);
+        $record = $staff->attendanceRecords()->create([
+            'date' => Carbon::today()->toDateString(),
+            'clock_in' => '23:50:00',
+            'clock_out' => '00:10:00',
+        ]);
+
+        $response = $this->actingAs($admin, 'admin')->get('/admin/attendance/list');
+
+        $response->assertViewHas('attendanceRecords', function ($records) use ($record) {
+            $found = $records->firstWhere('id', $record->id);
+
+            return $found && $found->total_time === '00:20:00';
+        });
+    }
+
+    public function test_overnight_break_is_treated_as_crossing_into_the_next_day(): void
+    {
+        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
+        $staff = User::factory()->create(['role' => User::ROLE_GENERAL]);
+        $record = $staff->attendanceRecords()->create([
+            'date' => Carbon::today()->toDateString(),
+            'clock_in' => '22:00:00',
+            'clock_out' => '02:00:00',
+        ]);
+        $record->attendanceBreaks()->create([
+            'break_in' => '23:30:00',
+            'break_out' => '00:30:00',
+        ]);
+
+        $response = $this->actingAs($admin, 'admin')->get('/admin/attendance/list');
+
+        $response->assertViewHas('attendanceRecords', function ($records) use ($record) {
+            $found = $records->firstWhere('id', $record->id);
+
+            // 22:00 -> next day 02:00 is 4h, minus a 1h overnight break = 3h.
+            return $found && $found->total_break_time === '01:00:00' && $found->total_time === '03:00:00';
+        });
+    }
+
     public function test_another_days_record_is_not_shown(): void
     {
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
