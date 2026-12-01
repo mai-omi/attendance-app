@@ -13,6 +13,7 @@ use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class AttendanceController extends Controller
@@ -109,6 +110,12 @@ class AttendanceController extends Controller
     public function update(StampCorrectionRequest $request, AttendanceRecord $attendanceRecord): RedirectResponse
     {
         if ($request->user()->isAdmin()) {
+            if ($attendanceRecord->pendingApplication()) {
+                return back()->withErrors([
+                    'new_clock_in' => '既に修正申請が保留中のため、直接修正はできません',
+                ]);
+            }
+
             $this->applyDirectEdit($request, $attendanceRecord);
 
             return redirect("/attendance/{$attendanceRecord->id}");
@@ -139,21 +146,23 @@ class AttendanceController extends Controller
 
     private function applyDirectEdit(StampCorrectionRequest $request, AttendanceRecord $attendanceRecord): void
     {
-        $attendanceRecord->update([
-            'clock_in' => $request->input('new_clock_in') ?: null,
-            'clock_out' => $request->input('new_clock_out') ?: null,
-            'comment' => $request->input('comment'),
-        ]);
+        DB::transaction(function () use ($request, $attendanceRecord) {
+            $attendanceRecord->update([
+                'clock_in' => $request->input('new_clock_in') ?: null,
+                'clock_out' => $request->input('new_clock_out') ?: null,
+                'comment' => $request->input('comment'),
+            ]);
 
-        $attendanceRecord->attendanceBreaks()->delete();
+            $attendanceRecord->attendanceBreaks()->delete();
 
-        if ($breaks = array_values($request->submittedBreaks())) {
-            $now = now();
-            AttendanceBreak::insert(array_map(
-                fn (array $break) => $break + ['attendance_record_id' => $attendanceRecord->id, 'created_at' => $now, 'updated_at' => $now],
-                $breaks
-            ));
-        }
+            if ($breaks = array_values($request->submittedBreaks())) {
+                $now = now();
+                AttendanceBreak::insert(array_map(
+                    fn (array $break) => $break + ['attendance_record_id' => $attendanceRecord->id, 'created_at' => $now, 'updated_at' => $now],
+                    $breaks
+                ));
+            }
+        });
     }
 
     /**

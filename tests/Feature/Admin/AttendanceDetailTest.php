@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Models\Application;
 use App\Models\AttendanceRecord;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -202,6 +203,35 @@ class AttendanceDetailTest extends TestCase
         ]);
 
         $response->assertSessionHasErrors(['comment' => '備考を記入してください']);
+    }
+
+    public function test_admin_direct_edit_is_rejected_while_an_application_is_pending(): void
+    {
+        $admin = $this->admin();
+        $record = $this->makeRecord(User::factory()->create(), [
+            'clock_in' => '09:00:00',
+            'clock_out' => '18:00:00',
+            'comment' => '元のコメント',
+        ]);
+        $record->applications()->create([
+            'user_id' => $record->user_id,
+            'status' => Application::STATUS_PENDING,
+            'requested_clock_in' => '10:00:00',
+            'requested_clock_out' => '19:00:00',
+            'requested_comment' => '申請中のコメント',
+        ]);
+
+        $response = $this->actingAsAdmin($admin)->post("/attendance/{$record->id}", [
+            'new_clock_in' => '08:00',
+            'new_clock_out' => '17:00',
+            'comment' => '管理者による修正',
+        ]);
+
+        $response->assertSessionHasErrors(['new_clock_in' => '既に修正申請が保留中のため、直接修正はできません']);
+        $record->refresh();
+        $this->assertSame('09:00:00', $record->clock_in);
+        $this->assertSame('18:00:00', $record->clock_out);
+        $this->assertSame('元のコメント', $record->comment);
     }
 
     public function test_admin_edit_is_visible_to_the_general_user_who_owns_the_record(): void
