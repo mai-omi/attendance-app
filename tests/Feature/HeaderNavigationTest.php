@@ -40,15 +40,17 @@ class HeaderNavigationTest extends TestCase
 
     public function test_admin_guard_only_session_is_recognized_as_admin_on_the_shared_stamp_correction_request_path(): void
     {
-        // Admin\StampCorrectionRequestController doesn't exist yet (Issue #10), so an
-        // admin is still forbidden here — but it must be forbidden *as a recognized
-        // admin*, not because the 'auth' middleware failed to see them as logged in
-        // at all (which would redirect to /login instead of forbidding).
+        // A real admin session only logs into the 'admin' guard, never 'web' (see
+        // Admin\AuthenticatedSessionController@store). The 'prefer-admin-guard'
+        // middleware makes the guard-less $request->user() resolve to the admin in
+        // that case, so the shared route (Issue #10) renders the admin view rather
+        // than redirecting to /login for appearing unauthenticated on 'web'.
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
         Auth::guard('admin')->login($admin);
 
         $response = $this->get('/stamp_correction_request/list');
 
-        $response->assertForbidden();
+        $response->assertOk();
+        $response->assertViewIs('admin.admin-application-list');
     }
 }

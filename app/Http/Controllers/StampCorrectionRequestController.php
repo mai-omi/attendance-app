@@ -14,6 +14,12 @@ class StampCorrectionRequestController extends Controller
 
     public function list(Request $request): View
     {
+        if ($request->user()->isAdmin()) {
+            return view('admin.admin-application-list', [
+                'applications' => Application::with(['user', 'attendanceRecord'])->latest()->get(),
+            ]);
+        }
+
         $user = $this->generalUser($request);
 
         $applications = $user->applications()

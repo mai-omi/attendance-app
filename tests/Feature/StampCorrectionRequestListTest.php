@@ -18,13 +18,14 @@ class StampCorrectionRequestListTest extends TestCase
         $response->assertRedirect('/login');
     }
 
-    public function test_admin_role_is_forbidden(): void
+    public function test_admin_sees_the_admin_application_list_view(): void
     {
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
 
         $response = $this->actingAs($admin)->get('/stamp_correction_request/list');
 
-        $response->assertForbidden();
+        $response->assertOk();
+        $response->assertViewIs('admin.admin-application-list');
     }
 
     public function test_pending_application_is_shown_with_pending_status(): void
