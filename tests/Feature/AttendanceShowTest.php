@@ -31,16 +31,18 @@ class AttendanceShowTest extends TestCase
         $response->assertRedirect("/attendance/detail/{$record->id}");
     }
 
-    public function test_admin_only_authenticated_on_the_admin_guard_is_forbidden(): void
+    public function test_admin_only_authenticated_on_the_admin_guard_sees_the_admin_detail_view(): void
     {
         // A real admin session only logs into the 'admin' guard (see
         // Admin\AuthenticatedSessionController@store), never 'web'. The route's
         // 'prefer-admin-guard' middleware makes Auth::check()/$request->user() (both
         // guard-less, defaulting to 'web') resolve to the admin in that case, so the
-        // request reaches the controller and is forbidden there — rather than being
-        // redirected to /login by 'auth' for appearing unauthenticated on 'web'.
-        // actingAs($admin) alone would not reproduce a real admin session (it logs
-        // into the default guard directly), so the admin guard is used explicitly.
+        // request reaches the controller's admin branch (Issue #7) — rather than
+        // being redirected to /login by 'auth' for appearing unauthenticated on
+        // 'web'. actingAs($admin) alone would not reproduce a real admin session (it
+        // logs into the default guard directly), so the admin guard is used
+        // explicitly. See Admin\AttendanceDetailTest for full coverage of this
+        // branch's behavior.
         $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
         $user = User::factory()->create();
         $record = $user->attendanceRecords()->create(['date' => '2026-11-10', 'clock_in' => '09:00:00']);
@@ -48,7 +50,8 @@ class AttendanceShowTest extends TestCase
 
         $response = $this->get("/attendance/{$record->id}");
 
-        $response->assertForbidden();
+        $response->assertOk();
+        $response->assertViewIs('admin.admin-detail');
     }
 
     public function test_another_users_record_is_not_accessible(): void
