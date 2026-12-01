@@ -48,5 +48,7 @@ Route::prefix('admin')->middleware('prefer-admin-guard')->group(function () {
             ->name('admin.attendance.list');
         Route::get('staff/list', [AdminStaffController::class, 'list'])
             ->name('admin.staff.list');
+        Route::get('attendance/staff/{user}', [AdminStaffController::class, 'attendanceList'])
+            ->name('admin.attendance.staff');
     });
 });
