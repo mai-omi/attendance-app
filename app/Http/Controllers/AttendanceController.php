@@ -80,8 +80,15 @@ class AttendanceController extends Controller
         ]);
     }
 
-    public function show(Request $request, AttendanceRecord $attendanceRecord): RedirectResponse
+    public function show(Request $request, AttendanceRecord $attendanceRecord): View|RedirectResponse
     {
+        if ($request->user()->isAdmin()) {
+            return view('admin.admin-detail', [
+                'user' => $attendanceRecord->user,
+                'attendanceRecord' => $this->detailData($attendanceRecord, null),
+            ]);
+        }
+
         $this->generalUserOwning($request, $attendanceRecord);
 
         return redirect("/attendance/detail/{$attendanceRecord->id}");
@@ -101,6 +108,12 @@ class AttendanceController extends Controller
 
     public function update(StampCorrectionRequest $request, AttendanceRecord $attendanceRecord): RedirectResponse
     {
+        if ($request->user()->isAdmin()) {
+            $this->applyDirectEdit($request, $attendanceRecord);
+
+            return redirect("/attendance/{$attendanceRecord->id}");
+        }
+
         $user = $this->generalUserOwning($request, $attendanceRecord);
 
         if (! $attendanceRecord->pendingApplication()) {
@@ -122,6 +135,25 @@ class AttendanceController extends Controller
         }
 
         return redirect("/attendance/detail/{$attendanceRecord->id}");
+    }
+
+    private function applyDirectEdit(StampCorrectionRequest $request, AttendanceRecord $attendanceRecord): void
+    {
+        $attendanceRecord->update([
+            'clock_in' => $request->input('new_clock_in') ?: null,
+            'clock_out' => $request->input('new_clock_out') ?: null,
+            'comment' => $request->input('comment'),
+        ]);
+
+        $attendanceRecord->attendanceBreaks()->delete();
+
+        if ($breaks = array_values($request->submittedBreaks())) {
+            $now = now();
+            AttendanceBreak::insert(array_map(
+                fn (array $break) => $break + ['attendance_record_id' => $attendanceRecord->id, 'created_at' => $now, 'updated_at' => $now],
+                $breaks
+            ));
+        }
     }
 
     /**
