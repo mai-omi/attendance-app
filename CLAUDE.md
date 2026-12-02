@@ -24,7 +24,7 @@
 ## アーキテクチャ
 
 - **1つのアプリの中に一般ユーザー系・管理者系の2系統**: 一般ユーザー向け画面（レイアウトは`resources/views/layouts/app.blade.php`）と、`/admin/*`配下の管理者向け画面（レイアウトは`resources/views/layouts/admin-app.blade.php`）は、別々のLaravelアプリではなく、guard/roleで区別する形になっています。
-- **コントローラーはリソース・ドメイン単位で1つ**とし、管理者側はクラス名を変えるのではなく`Admin\`名前空間で分離: 一般ユーザー側は`AttendanceController`（出退勤・休憩・一覧・詳細/修正申請・マイ勤怠レポート画面）・`StampCorrectionRequestController`（自分の申請一覧）、管理者側は`Admin\AttendanceController`・`Admin\StaffController`・`Admin\StampCorrectionRequestController`。
+- **コントローラーはリソース・ドメイン単位で1つ**とし、管理者側はクラス名を変えるのではなく`Admin\`名前空間で分離: 一般ユーザー側は`AttendanceController`（出退勤・休憩・一覧・詳細/修正申請）・`AttendanceReportController`（マイ勤怠レポート画面、`index`アクション）・`StampCorrectionRequestController`（自分の申請一覧）、管理者側は`Admin\AttendanceController`・`Admin\StaffController`・`Admin\StampCorrectionRequestController`。マイ勤怠レポート画面は導入当初`AttendanceController`に`report`アクションとして同居させていたが、出退勤とは別リソースと言えることと、`AttendanceController`がコーディング規約のクラス行数目安（200行）を超えていたため、`AttendanceReportController`に分離した。
 - **勤怠の時間計算ロジックは`App\Services\AttendanceCalculator`に置く**: 休憩時間・労働時間の算出や、マイ勤怠レポートの集計（総労働時間・残業時間・異常検知）はコントローラーやモデルに直接書かず、このServiceクラス経由で行う（`AttendanceController`・`Admin\StaffController`・`AttendanceRecord`/`Application`モデルに同じ計算ロジックが重複していたのをここに集約した）。
 - **意図的に共有しているルート**: `GET/POST /attendance/{id}`は一般ユーザー・管理者どちらのアクセスも単一の`AttendanceController@show`/`@update`で受け、ログインユーザーのroleで処理を分岐します。一般ユーザーの送信は`Application`（修正申請）を新規作成し、管理者の送信は`AttendanceRecord`を直接更新します。`GET /stamp_correction_request/list`も同様に、単一の`StampCorrectionRequestController@list`がroleで一般ユーザー向け・管理者向けのビューを出し分けます。これらはルーティングの不具合ではなく意図した設計です。
 - **モデル（予定）**: `User`（`role`カラムで一般ユーザー／管理者を区別）、`AttendanceRecord`、`AttendanceBreak`、`Application`（修正申請のレコードであり、`AttendanceRecord`を直接編集するものではない）、`ApplicationBreak`。
@@ -35,7 +35,7 @@
 基本要件（PG01〜PG13）の実装がひと通り終わった後に着手するフェーズです。要件シートの機能要件シート上は赤字／★で示されており、着手順はコーチとの合意次第ですが、要件シート自体に「基本機能の開発が終了次第、応用機能の開発に着手してください」と明記されています。
 
 - **提供blade repoの`advanced`ブランチへの再移入**: 基本フェーズで`basic`ブランチを移入したのと同じ要領で、応用フェーズ開始時に`advanced`ブランチの`resources/`を改めて上書きコピーする工程が要件シートに明記されています（`git clone -b advanced https://github.com/coachtech-prepared-file/Preparedblade-mockcase-Attendance.git`）。このリポジトリの`resources/views/reports/`・`resources/css/reports/`は、その移入がすでに行われた結果です。
-- **マイ勤怠レポート画面（PG14、一般ユーザー、`/attendance/report`、FN052〜FN056）**: 認証必須（未認証は`/login`にリダイレクト）。ログインユーザー自身の過去6ヶ月分の勤怠を集計し、①基本サマリー（総労働時間・総残業時間・平均労働時間/日）②月次推移（月別の労働時間・残業時間、データがない月は0）③異常検知（当月の遅刻回数・早退回数・長時間労働回数）を表示する。勤怠データが0件のユーザーでも落ちずに0件／空配列を返すこと。コントローラーは既存の`AttendanceController`に`report`アクションを追加する形に決定（新規クラスは作らず、出退勤系と同じ一般ユーザー向けコントローラーにまとめる）。
+- **マイ勤怠レポート画面（PG14、一般ユーザー、`/attendance/report`、FN052〜FN056）**: 認証必須（未認証は`/login`にリダイレクト）。ログインユーザー自身の過去6ヶ月分の勤怠を集計し、①基本サマリー（総労働時間・総残業時間・平均労働時間/日）②月次推移（月別の労働時間・残業時間、データがない月は0）③異常検知（当月の遅刻回数・早退回数・長時間労働回数）を表示する。勤怠データが0件のユーザーでも落ちずに0件／空配列を返すこと。コントローラーは独立した`AttendanceReportController@index`（出退勤系の`AttendanceController`とは別クラス。経緯は上記「アーキテクチャ」参照）。集計ロジックは`App\Services\AttendanceCalculator`に実装。
 - **メール認証機能（テストケース一覧シートの★項目、FN005関連）**: 会員登録後に認証メールを送信し、メール認証完了後に勤怠登録画面へ遷移する動線。Fortifyのメール認証機能（`MustVerifyEmail`、`verified`ミドルウェアなど）を使う想定。基本フェーズではこの導線を実装しなかった場合の代替動線（登録直後に即座に勤怠登録画面へ）が許容されている。
 - **公開API（API仕様書（応用）シート、AP01〜AP06）**: `routes/api.php`に`Api\V1\AttendanceRecordController`の`index`/`show`/`store`/`update`/`destroy`を実装。
   - 読み取り系（`GET /api/v1/attendance-records`、`GET /api/v1/attendance-records/{attendanceRecord}`）は認証不要。書き込み系（`POST`/`PUT`/`PATCH`/`DELETE`）は`auth:sanctum`必須、更新・削除はさらに`AttendanceRecordPolicy`（`before()`で管理者は無条件許可、それ以外は本人のみ`update`/`delete`許可）で認可する。

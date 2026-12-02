@@ -84,31 +84,6 @@ class AttendanceController extends Controller
         ]);
     }
 
-    public function report(Request $request): View
-    {
-        $user = $this->generalUser($request);
-
-        $start = Carbon::today()->subMonths(5)->startOfMonth();
-        $end = Carbon::today()->endOfMonth();
-
-        $records = $user->attendanceRecords()
-            ->with('attendanceBreaks')
-            ->whereBetween('date', [$start->toDateString(), $end->toDateString()])
-            ->get();
-
-        $completed = $records->filter(fn (AttendanceRecord $r) => $r->workMinutes() !== null);
-        $currentMonthKey = Carbon::today()->format('Y-m');
-        $currentMonthRecords = $records->filter(
-            fn (AttendanceRecord $r) => $r->date->format('Y-m') === $currentMonthKey
-        );
-
-        return view('reports.index', [
-            'summary' => $this->calculator->buildReportSummary($completed),
-            'monthlyTrend' => $this->calculator->buildMonthlyTrend($completed, $start),
-            'anomalies' => $this->calculator->buildAnomalies($currentMonthRecords),
-        ]);
-    }
-
     public function show(Request $request, AttendanceRecord $attendanceRecord): View|RedirectResponse
     {
         if ($request->user()->isAdmin()) {
