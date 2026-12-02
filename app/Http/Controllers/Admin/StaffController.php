@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\AttendanceBreak;
 use App\Models\AttendanceRecord;
 use App\Models\User;
+use App\Services\AttendanceCalculator;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\Request;
@@ -15,6 +15,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StaffController extends Controller
 {
+    public function __construct(private readonly AttendanceCalculator $calculator) {}
+
     public function list(): View
     {
         return view('admin.staff-list', [
@@ -84,7 +86,7 @@ class StaffController extends Controller
         $period = CarbonPeriod::create($date->copy(), $date->copy()->endOfMonth());
 
         return collect($period)->map(
-            fn (Carbon $day) => $this->formatDayRow($day, $recordsByDate->get($day->toDateString()))
+            fn (Carbon $day) => $this->calculator->formatDayRow($day, $recordsByDate->get($day->toDateString()))
         );
     }
 
@@ -102,72 +104,10 @@ class StaffController extends Controller
     }
 
     /**
-     * @return array<string, mixed>
-     */
-    private function formatDayRow(Carbon $day, ?AttendanceRecord $record): array
-    {
-        $breakSeconds = $record ? $this->totalBreakSeconds($record) : 0;
-
-        $totalTime = null;
-        if ($record && $record->clock_in && $record->clock_out) {
-            [$clockIn, $clockOut] = $this->resolveInterval($record->clock_in, $record->clock_out);
-            $workSeconds = max($clockIn->diffInSeconds($clockOut) - $breakSeconds, 0);
-            $totalTime = $this->formatDuration($workSeconds);
-        }
-
-        return [
-            'id' => $record?->id,
-            'date' => $day->translatedFormat('n/j(D)'),
-            'clock_in' => $this->formatTime($record?->clock_in),
-            'clock_out' => $this->formatTime($record?->clock_out),
-            'total_break_time' => ($record && $record->attendanceBreaks->isNotEmpty())
-                ? $this->formatDuration($breakSeconds)
-                : null,
-            'total_time' => $totalTime,
-        ];
-    }
-
-    private function totalBreakSeconds(AttendanceRecord $record): int
-    {
-        return $record->attendanceBreaks->sum(function (AttendanceBreak $break) {
-            if (! $break->break_out) {
-                return 0;
-            }
-
-            [$breakIn, $breakOut] = $this->resolveInterval($break->break_in, $break->break_out);
-
-            return $breakIn->diffInSeconds($breakOut);
-        });
-    }
-
-    /**
-     * Anchors two bare time-of-day strings to the same date, rolling the end
-     * time to the next day when it is earlier than the start time (an
-     * overnight shift or break).
-     *
-     * @return array{0: Carbon, 1: Carbon}
-     */
-    private function resolveInterval(string $start, string $end): array
-    {
-        $startAt = Carbon::parse($start);
-        $endAt = Carbon::parse($end);
-
-        if ($endAt->lessThan($startAt)) {
-            $endAt->addDay();
-        }
-
-        return [$startAt, $endAt];
-    }
-
-    private function formatDuration(int $seconds): string
-    {
-        return sprintf('%02d:%02d:%02d', intdiv($seconds, 3600), intdiv($seconds % 3600, 60), $seconds % 60);
-    }
-
-    /**
      * Matches the blade's `Carbon::parse($duration)->format('G:i')` display
      * (no leading zero on the hour, seconds dropped) without re-parsing a
-     * string that `formatDuration()` already built from known-good parts.
+     * string that AttendanceCalculator::formatDuration() already built from
+     * known-good parts.
      */
     private function toHoursAndMinutes(?string $duration): string
     {
@@ -178,10 +118,5 @@ class StaffController extends Controller
         [$hours, $minutes] = explode(':', $duration);
 
         return ((int) $hours).':'.$minutes;
-    }
-
-    private function formatTime(?string $time): string
-    {
-        return $time ? Carbon::parse($time)->format('H:i') : '';
     }
 }

@@ -25,6 +25,7 @@
 
 - **1つのアプリの中に一般ユーザー系・管理者系の2系統**: 一般ユーザー向け画面（レイアウトは`resources/views/layouts/app.blade.php`）と、`/admin/*`配下の管理者向け画面（レイアウトは`resources/views/layouts/admin-app.blade.php`）は、別々のLaravelアプリではなく、guard/roleで区別する形になっています。
 - **コントローラーはリソース・ドメイン単位で1つ**とし、管理者側はクラス名を変えるのではなく`Admin\`名前空間で分離: 一般ユーザー側は`AttendanceController`（出退勤・休憩・一覧・詳細/修正申請・マイ勤怠レポート画面）・`StampCorrectionRequestController`（自分の申請一覧）、管理者側は`Admin\AttendanceController`・`Admin\StaffController`・`Admin\StampCorrectionRequestController`。
+- **勤怠の時間計算ロジックは`App\Services\AttendanceCalculator`に置く**: 休憩時間・労働時間の算出や、マイ勤怠レポートの集計（総労働時間・残業時間・異常検知）はコントローラーやモデルに直接書かず、このServiceクラス経由で行う（`AttendanceController`・`Admin\StaffController`・`AttendanceRecord`/`Application`モデルに同じ計算ロジックが重複していたのをここに集約した）。
 - **意図的に共有しているルート**: `GET/POST /attendance/{id}`は一般ユーザー・管理者どちらのアクセスも単一の`AttendanceController@show`/`@update`で受け、ログインユーザーのroleで処理を分岐します。一般ユーザーの送信は`Application`（修正申請）を新規作成し、管理者の送信は`AttendanceRecord`を直接更新します。`GET /stamp_correction_request/list`も同様に、単一の`StampCorrectionRequestController@list`がroleで一般ユーザー向け・管理者向けのビューを出し分けます。これらはルーティングの不具合ではなく意図した設計です。
 - **モデル（予定）**: `User`（`role`カラムで一般ユーザー／管理者を区別）、`AttendanceRecord`、`AttendanceBreak`、`Application`（修正申請のレコードであり、`AttendanceRecord`を直接編集するものではない）、`ApplicationBreak`。
 - **公開API**（応用要件）は`routes/api.php`と`app/Http/Controllers/Api/V1/`配下に置き、Web側のコントローラーとは分離。Sanctumで認証する（`auth:sanctum`は書き込み系エンドポイントのみに適用し、読み取り系は未認証でアクセス可）。具体的なクラス名・挙動は要件シートの「API仕様書（応用）」シート（生徒入力不要、コーチ側で記入済みの完成仕様）を参照。詳細は下記「応用要件」セクション参照。

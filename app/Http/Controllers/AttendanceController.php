@@ -9,17 +9,19 @@ use App\Models\ApplicationBreak;
 use App\Models\AttendanceBreak;
 use App\Models\AttendanceRecord;
 use App\Models\User;
+use App\Services\AttendanceCalculator;
 use Carbon\Carbon;
 use Carbon\CarbonPeriod;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class AttendanceController extends Controller
 {
     use GuardsGeneralUser;
+
+    public function __construct(private readonly AttendanceCalculator $calculator) {}
 
     public function index(Request $request): View
     {
@@ -71,7 +73,7 @@ class AttendanceController extends Controller
         $period = CarbonPeriod::create($date->copy(), $date->copy()->endOfMonth());
 
         $formattedAttendanceRecords = collect($period)->map(
-            fn (Carbon $day) => $this->formatDayRow($day, $recordsByDate->get($day->toDateString()))
+            fn (Carbon $day) => $this->calculator->formatDayRow($day, $recordsByDate->get($day->toDateString()))
         );
 
         return view('user.user-attendance-list', [
@@ -101,9 +103,9 @@ class AttendanceController extends Controller
         );
 
         return view('reports.index', [
-            'summary' => $this->buildReportSummary($completed),
-            'monthlyTrend' => $this->buildMonthlyTrend($completed, $start),
-            'anomalies' => $this->buildAnomalies($currentMonthRecords),
+            'summary' => $this->calculator->buildReportSummary($completed),
+            'monthlyTrend' => $this->calculator->buildMonthlyTrend($completed, $start),
+            'anomalies' => $this->calculator->buildAnomalies($currentMonthRecords),
         ]);
     }
 
@@ -205,31 +207,15 @@ class AttendanceController extends Controller
             'id' => $attendanceRecord->id,
             'year' => $attendanceRecord->date->format('Y年'),
             'date' => $attendanceRecord->date->translatedFormat('n月j日(D)'),
-            'clock_in' => $this->formatTime($clockIn),
-            'clock_out' => $this->formatTime($clockOut),
+            'clock_in' => $this->calculator->formatTime($clockIn),
+            'clock_out' => $this->calculator->formatTime($clockOut),
             'breaks' => $breaks
-                ->map(fn ($break) => $this->formatBreak($break->break_in, $break->break_out))
+                ->map(fn ($break) => $this->calculator->formatBreak($break->break_in, $break->break_out))
                 ->values()
                 ->all(),
             'comment' => $comment ?? '',
             'application' => $application,
         ];
-    }
-
-    /**
-     * @return array{break_in: string, break_out: string}
-     */
-    private function formatBreak(?string $breakIn, ?string $breakOut): array
-    {
-        return [
-            'break_in' => $this->formatTime($breakIn),
-            'break_out' => $this->formatTime($breakOut),
-        ];
-    }
-
-    private function formatTime(?string $time): string
-    {
-        return $time ? Carbon::parse($time)->format('H:i') : '';
     }
 
     private function resolveTargetMonth(Request $request): Carbon
@@ -245,119 +231,6 @@ class AttendanceController extends Controller
         } catch (\Throwable) {
             return Carbon::today()->startOfMonth();
         }
-    }
-
-    /**
-     * @return array<string, int>
-     */
-    private function buildReportSummary(Collection $completed): array
-    {
-        $totalWorkMinutes = $completed->sum(fn (AttendanceRecord $r) => $r->workMinutes());
-        $totalOvertimeMinutes = $completed->sum(fn (AttendanceRecord $r) => max($r->workMinutes() - 8 * 60, 0));
-
-        return [
-            'total_work_minutes' => $totalWorkMinutes,
-            'total_overtime_minutes' => $totalOvertimeMinutes,
-            'avg_work_minutes' => $completed->isNotEmpty() ? intdiv($totalWorkMinutes, $completed->count()) : 0,
-        ];
-    }
-
-    /**
-     * @return Collection<int, array<string, int|string>>
-     */
-    private function buildMonthlyTrend(Collection $completed, Carbon $start): Collection
-    {
-        $byMonth = $completed->groupBy(fn (AttendanceRecord $r) => $r->date->format('Y-m'));
-
-        return collect(CarbonPeriod::create($start, '1 month', $start->copy()->addMonths(5)))
-            ->map(function (Carbon $month) use ($byMonth) {
-                $monthRecords = $byMonth->get($month->format('Y-m'), collect());
-
-                return [
-                    'month' => $month->format('Y/m'),
-                    'work_minutes' => $monthRecords->sum(fn (AttendanceRecord $r) => $r->workMinutes()),
-                    'overtime_minutes' => $monthRecords->sum(fn (AttendanceRecord $r) => max($r->workMinutes() - 8 * 60, 0)),
-                ];
-            });
-    }
-
-    /**
-     * @return array<string, int>
-     */
-    private function buildAnomalies(Collection $currentMonthRecords): array
-    {
-        return [
-            'late_count' => $currentMonthRecords->filter(fn (AttendanceRecord $r) => $r->clock_in > '09:00:00')->count(),
-            'early_leave_count' => $currentMonthRecords->filter(
-                fn (AttendanceRecord $r) => $r->clock_out !== null && $r->clock_out < '18:00:00'
-            )->count(),
-            'long_work_count' => $currentMonthRecords->filter(
-                fn (AttendanceRecord $r) => $r->workMinutes() !== null && $r->workMinutes() > 10 * 60
-            )->count(),
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function formatDayRow(Carbon $day, ?AttendanceRecord $record): array
-    {
-        $breakSeconds = $record ? $this->totalBreakSeconds($record) : 0;
-
-        $totalTime = null;
-        if ($record && $record->clock_in && $record->clock_out) {
-            [$clockIn, $clockOut] = $this->resolveInterval($record->clock_in, $record->clock_out);
-            $workSeconds = max($clockIn->diffInSeconds($clockOut) - $breakSeconds, 0);
-            $totalTime = $this->formatDuration($workSeconds);
-        }
-
-        return [
-            'id' => $record?->id,
-            'date' => $day->translatedFormat('n/j(D)'),
-            'clock_in' => $this->formatTime($record?->clock_in),
-            'clock_out' => $this->formatTime($record?->clock_out),
-            'total_break_time' => ($record && $record->attendanceBreaks->isNotEmpty())
-                ? $this->formatDuration($breakSeconds)
-                : null,
-            'total_time' => $totalTime,
-        ];
-    }
-
-    private function totalBreakSeconds(AttendanceRecord $record): int
-    {
-        return $record->attendanceBreaks->sum(function (AttendanceBreak $break) {
-            if (! $break->break_out) {
-                return 0;
-            }
-
-            [$breakIn, $breakOut] = $this->resolveInterval($break->break_in, $break->break_out);
-
-            return $breakIn->diffInSeconds($breakOut);
-        });
-    }
-
-    /**
-     * Anchors two bare time-of-day strings to the same date, rolling the end
-     * time to the next day when it is earlier than the start time (an
-     * overnight shift or break).
-     *
-     * @return array{0: Carbon, 1: Carbon}
-     */
-    private function resolveInterval(string $start, string $end): array
-    {
-        $startAt = Carbon::parse($start);
-        $endAt = Carbon::parse($end);
-
-        if ($endAt->lessThan($startAt)) {
-            $endAt->addDay();
-        }
-
-        return [$startAt, $endAt];
-    }
-
-    private function formatDuration(int $seconds): string
-    {
-        return sprintf('%02d:%02d:%02d', intdiv($seconds, 3600), intdiv($seconds % 3600, 60), $seconds % 60);
     }
 
     private function findTodaysRecord(User $user): ?AttendanceRecord

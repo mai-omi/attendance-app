@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\AttendanceCalculator;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,6 +14,7 @@ class Application extends Model
     use HasFactory;
 
     public const STATUS_PENDING = 0;
+
     public const STATUS_APPROVED = 1;
 
     protected $fillable = [
@@ -66,16 +68,11 @@ class Application extends Model
 
     public function getNewClockInAttribute(): string
     {
-        return $this->formatTime($this->requested_clock_in);
+        return app(AttendanceCalculator::class)->formatTime($this->requested_clock_in);
     }
 
     public function getNewClockOutAttribute(): string
     {
-        return $this->formatTime($this->requested_clock_out);
-    }
-
-    private function formatTime(?string $time): string
-    {
-        return $time ? Carbon::parse($time)->format('H:i') : '';
+        return app(AttendanceCalculator::class)->formatTime($this->requested_clock_out);
     }
 }

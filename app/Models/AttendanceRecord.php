@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use Carbon\Carbon;
+use App\Services\AttendanceCalculator;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -53,18 +53,16 @@ class AttendanceRecord extends Model
             return null;
         }
 
-        return $this->formatSecondsAsTime($this->totalBreakSeconds());
+        $calculator = app(AttendanceCalculator::class);
+
+        return $calculator->formatDuration($calculator->totalBreakSeconds($this->attendanceBreaks));
     }
 
     public function getTotalTimeAttribute(): ?string
     {
-        if (! $this->clock_in || ! $this->clock_out) {
-            return null;
-        }
+        $seconds = app(AttendanceCalculator::class)->workSeconds($this);
 
-        [$clockIn, $clockOut] = $this->resolveInterval($this->clock_in, $this->clock_out);
-
-        return $this->formatSecondsAsTime(max($clockIn->diffInSeconds($clockOut) - $this->totalBreakSeconds(), 0));
+        return $seconds === null ? null : app(AttendanceCalculator::class)->formatDuration($seconds);
     }
 
     /**
@@ -74,49 +72,6 @@ class AttendanceRecord extends Model
      */
     public function workMinutes(): ?int
     {
-        if (! $this->clock_in || ! $this->clock_out) {
-            return null;
-        }
-
-        [$clockIn, $clockOut] = $this->resolveInterval($this->clock_in, $this->clock_out);
-
-        return intdiv(max($clockIn->diffInSeconds($clockOut) - $this->totalBreakSeconds(), 0), 60);
-    }
-
-    private function totalBreakSeconds(): int
-    {
-        return $this->attendanceBreaks->sum(function (AttendanceBreak $break) {
-            if (! $break->break_out) {
-                return 0;
-            }
-
-            [$breakIn, $breakOut] = $this->resolveInterval($break->break_in, $break->break_out);
-
-            return $breakIn->diffInSeconds($breakOut);
-        });
-    }
-
-    /**
-     * Anchors two bare time-of-day strings to the same date, rolling the end
-     * time to the next day when it is earlier than the start time (an
-     * overnight shift or break).
-     *
-     * @return array{0: Carbon, 1: Carbon}
-     */
-    private function resolveInterval(string $start, string $end): array
-    {
-        $startAt = Carbon::parse($start);
-        $endAt = Carbon::parse($end);
-
-        if ($endAt->lessThan($startAt)) {
-            $endAt->addDay();
-        }
-
-        return [$startAt, $endAt];
-    }
-
-    private function formatSecondsAsTime(int $seconds): string
-    {
-        return sprintf('%02d:%02d:%02d', intdiv($seconds, 3600), intdiv($seconds % 3600, 60), $seconds % 60);
+        return app(AttendanceCalculator::class)->workMinutes($this);
     }
 }
