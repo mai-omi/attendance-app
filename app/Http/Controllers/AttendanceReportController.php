@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\GuardsGeneralUser;
 use App\Models\AttendanceRecord;
-use App\Services\AttendanceCalculator;
+use App\Services\AttendanceReportCalculator;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -13,7 +13,7 @@ class AttendanceReportController extends Controller
 {
     use GuardsGeneralUser;
 
-    public function __construct(private readonly AttendanceCalculator $calculator) {}
+    public function __construct(private readonly AttendanceReportCalculator $calculator) {}
 
     public function index(Request $request): View
     {

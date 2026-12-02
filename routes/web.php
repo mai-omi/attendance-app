@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\StaffController as AdminStaffController;
 use App\Http\Controllers\Admin\StampCorrectionRequestController as AdminStampCorrectionRequestController;
 use App\Http\Controllers\AttendanceController;
 use App\Http\Controllers\AttendanceReportController;
+use App\Http\Controllers\AttendanceStampController;
 use App\Http\Controllers\StampCorrectionRequestController;
 use Illuminate\Support\Facades\Route;
 
@@ -25,8 +26,8 @@ Route::get('/', function () {
 });
 
 Route::middleware(['prefer-admin-guard', 'auth', 'verified'])->group(function () {
-    Route::get('attendance', [AttendanceController::class, 'index'])->name('attendance.index');
-    Route::post('attendance', [AttendanceController::class, 'store']);
+    Route::get('attendance', [AttendanceStampController::class, 'index'])->name('attendance.index');
+    Route::post('attendance', [AttendanceStampController::class, 'store']);
     Route::get('attendance/list', [AttendanceController::class, 'list'])->name('attendance.list');
     Route::get('attendance/detail/{attendanceRecord}', [AttendanceController::class, 'detail'])->name('attendance.detail');
     Route::get('attendance/report', [AttendanceReportController::class, 'index'])->name('attendance.report');

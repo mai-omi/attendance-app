@@ -26,7 +26,7 @@ class StaffController extends Controller
 
     public function attendanceList(Request $request, User $user): View
     {
-        $date = $this->resolveTargetMonth($request->query('date'));
+        $date = $this->calculator->resolveTargetMonth($request->query('date'));
 
         $formattedAttendanceRecords = $this->buildFormattedRows($user, $date);
 
@@ -47,7 +47,7 @@ class StaffController extends Controller
             abort(404);
         }
 
-        $date = $this->resolveTargetMonth($request->input('year_month'));
+        $date = $this->calculator->resolveTargetMonth($request->input('year_month'));
         $rows = $this->buildFormattedRows($user, $date);
 
         $filename = "attendance_{$user->id}_{$date->format('Y-m')}.csv";
@@ -88,19 +88,6 @@ class StaffController extends Controller
         return collect($period)->map(
             fn (Carbon $day) => $this->calculator->formatDayRow($day, $recordsByDate->get($day->toDateString()))
         );
-    }
-
-    private function resolveTargetMonth(mixed $value): Carbon
-    {
-        if (! is_string($value) || $value === '') {
-            return Carbon::today()->startOfMonth();
-        }
-
-        try {
-            return Carbon::parse($value)->startOfMonth();
-        } catch (\Throwable) {
-            return Carbon::today()->startOfMonth();
-        }
     }
 
     /**

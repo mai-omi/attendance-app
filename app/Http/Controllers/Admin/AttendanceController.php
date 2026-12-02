@@ -5,15 +5,17 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\AttendanceRecord;
 use App\Models\User;
-use Carbon\Carbon;
+use App\Services\AttendanceCalculator;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class AttendanceController extends Controller
 {
+    public function __construct(private readonly AttendanceCalculator $calculator) {}
+
     public function list(Request $request): View
     {
-        $date = $this->resolveTargetDate($request);
+        $date = $this->calculator->resolveTargetDate($request->query('date'));
 
         $users = User::where('role', User::ROLE_GENERAL)->orderBy('id')->get();
 
@@ -28,20 +30,5 @@ class AttendanceController extends Controller
             'users' => $users,
             'attendanceRecords' => $attendanceRecords,
         ]);
-    }
-
-    private function resolveTargetDate(Request $request): Carbon
-    {
-        $date = $request->query('date');
-
-        if (! is_string($date) || $date === '') {
-            return Carbon::today();
-        }
-
-        try {
-            return Carbon::parse($date)->startOfDay();
-        } catch (\Throwable) {
-            return Carbon::today();
-        }
     }
 }

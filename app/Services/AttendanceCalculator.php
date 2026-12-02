@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\AttendanceBreak;
 use App\Models\AttendanceRecord;
 use Carbon\Carbon;
-use Carbon\CarbonPeriod;
 use Illuminate\Support\Collection;
 
 /**
@@ -16,13 +15,39 @@ use Illuminate\Support\Collection;
  */
 class AttendanceCalculator
 {
-    private const STANDARD_CLOCK_IN = '09:00:00';
+    /**
+     * Parses a `?date=` query value into the first day of that month,
+     * falling back to the current month on a missing/unparsable value.
+     */
+    public function resolveTargetMonth(mixed $value): Carbon
+    {
+        if (! is_string($value) || $value === '') {
+            return Carbon::today()->startOfMonth();
+        }
 
-    private const STANDARD_CLOCK_OUT = '18:00:00';
+        try {
+            return Carbon::parse($value)->startOfMonth();
+        } catch (\Throwable) {
+            return Carbon::today()->startOfMonth();
+        }
+    }
 
-    private const STANDARD_WORK_MINUTES = 8 * 60;
+    /**
+     * Parses a `?date=` query value into that calendar day, falling back to
+     * today on a missing/unparsable value.
+     */
+    public function resolveTargetDate(mixed $value): Carbon
+    {
+        if (! is_string($value) || $value === '') {
+            return Carbon::today();
+        }
 
-    private const LONG_WORK_THRESHOLD_MINUTES = 10 * 60;
+        try {
+            return Carbon::parse($value)->startOfDay();
+        } catch (\Throwable) {
+            return Carbon::today();
+        }
+    }
 
     public function formatTime(?string $time): string
     {
@@ -125,66 +150,6 @@ class AttendanceCalculator
         return [
             'break_in' => $this->formatTime($breakIn),
             'break_out' => $this->formatTime($breakOut),
-        ];
-    }
-
-    /**
-     * @param  Collection<int, AttendanceRecord>  $completed
-     * @return array<string, int>
-     */
-    public function buildReportSummary(Collection $completed): array
-    {
-        $totalWorkMinutes = $completed->sum(fn (AttendanceRecord $r) => $this->workMinutes($r));
-        $totalOvertimeMinutes = $completed->sum(
-            fn (AttendanceRecord $r) => max($this->workMinutes($r) - self::STANDARD_WORK_MINUTES, 0)
-        );
-
-        return [
-            'total_work_minutes' => $totalWorkMinutes,
-            'total_overtime_minutes' => $totalOvertimeMinutes,
-            'avg_work_minutes' => $completed->isNotEmpty() ? intdiv($totalWorkMinutes, $completed->count()) : 0,
-        ];
-    }
-
-    /**
-     * @param  Collection<int, AttendanceRecord>  $completed
-     * @return Collection<int, array<string, int|string>>
-     */
-    public function buildMonthlyTrend(Collection $completed, Carbon $start): Collection
-    {
-        $byMonth = $completed->groupBy(fn (AttendanceRecord $r) => $r->date->format('Y-m'));
-
-        return collect(CarbonPeriod::create($start, '1 month', $start->copy()->addMonths(5)))
-            ->map(function (Carbon $month) use ($byMonth) {
-                $monthRecords = $byMonth->get($month->format('Y-m'), collect());
-
-                return [
-                    'month' => $month->format('Y/m'),
-                    'work_minutes' => $monthRecords->sum(fn (AttendanceRecord $r) => $this->workMinutes($r)),
-                    'overtime_minutes' => $monthRecords->sum(
-                        fn (AttendanceRecord $r) => max($this->workMinutes($r) - self::STANDARD_WORK_MINUTES, 0)
-                    ),
-                ];
-            });
-    }
-
-    /**
-     * @param  Collection<int, AttendanceRecord>  $currentMonthRecords
-     * @return array<string, int>
-     */
-    public function buildAnomalies(Collection $currentMonthRecords): array
-    {
-        return [
-            'late_count' => $currentMonthRecords
-                ->filter(fn (AttendanceRecord $r) => $r->clock_in > self::STANDARD_CLOCK_IN)
-                ->count(),
-            'early_leave_count' => $currentMonthRecords->filter(
-                fn (AttendanceRecord $r) => $r->clock_out !== null && $r->clock_out < self::STANDARD_CLOCK_OUT
-            )->count(),
-            'long_work_count' => $currentMonthRecords->filter(
-                fn (AttendanceRecord $r) => $this->workMinutes($r) !== null
-                    && $this->workMinutes($r) > self::LONG_WORK_THRESHOLD_MINUTES
-            )->count(),
         ];
     }
 }
