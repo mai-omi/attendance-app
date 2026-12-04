@@ -42,10 +42,22 @@ class AttendanceSeeder extends Seeder
     }
 
     /**
-     * Reproduces 開発プロセス sheet's "★【user1 の意図的データ】" exactly:
-     * past 5 months × 15 weekdays of normal work (75 days), plus 17 days
-     * this month (10 normal / 3 overtime / 2 late / 1 early-leave / 1
-     * long-work), all with a fixed 12:00-13:00 break.
+     * Reproduces 開発プロセス sheet's "★【user1 の意図的データ】": past 5
+     * months × 15 weekdays of normal work (75 days, entirely in the past
+     * regardless of today), plus up to 17 days this month (10 normal / 3
+     * overtime / 2 late / 1 early-leave / 1 long-work), all with a fixed
+     * 12:00-13:00 break.
+     *
+     * The this-month slice is capped at today: this seeder can run on any
+     * day of the month (e.g. the 4th), and a plain "first 17 weekdays of
+     * the month" would create attendance records dated in the future. The
+     * anomaly days are ordered first (long-work, early-leave, late×2) so
+     * that the anomaly counts reach their final values (2/1/1) within the
+     * first few elapsed weekdays of the month; the normal/overtime days
+     * that drive the totals fill in afterward as the month progresses. The
+     * exact 744h/10h/8h05m match only holds once 17 weekdays have elapsed
+     * this month (typically by the second half of the month) — before
+     * that, totals are a smaller, still-never-future-dated subset.
      */
     private function seedRequirementsSheetExample(User $user): void
     {
@@ -59,19 +71,19 @@ class AttendanceSeeder extends Seeder
             }
         }
 
-        $thisMonthWeekdays = $this->firstWeekdays($today->copy()->startOfMonth(), 17);
+        $thisMonthWeekdays = $this->weekdaysSoFarThisMonth($today, 17);
 
         $patterns = [
-            [10, '09:00:00', '18:00:00', null],
-            [3, '09:00:00', '20:00:00', '繁忙期対応のため残業'],
-            [2, '09:30:00', '18:00:00', '電車遅延のため遅刻'],
-            [1, '09:00:00', '17:00:00', '通院のため早退'],
             [1, '08:00:00', '21:00:00', '繁忙期対応のため長時間労働'],
+            [1, '09:00:00', '17:00:00', '通院のため早退'],
+            [2, '09:30:00', '18:00:00', '電車遅延のため遅刻'],
+            [3, '09:00:00', '20:00:00', '繁忙期対応のため残業'],
+            [10, '09:00:00', '18:00:00', null],
         ];
 
         $dayIndex = 0;
         foreach ($patterns as [$count, $clockIn, $clockOut, $comment]) {
-            for ($i = 0; $i < $count; $i++) {
+            for ($i = 0; $i < $count && $dayIndex < count($thisMonthWeekdays); $i++) {
                 $this->createRecord($user, $thisMonthWeekdays[$dayIndex], $clockIn, $clockOut, $comment);
                 $dayIndex++;
             }
@@ -89,6 +101,29 @@ class AttendanceSeeder extends Seeder
         $date = $monthStart->copy();
 
         while (count($days) < $count) {
+            if (! $date->isWeekend()) {
+                $days[] = $date->copy();
+            }
+            $date->addDay();
+        }
+
+        return $days;
+    }
+
+    /**
+     * Up to $count weekdays (Mon-Fri) from the start of $today's month
+     * through $today itself, inclusive — never later than $today, so the
+     * current month's slice never contains a future-dated record no
+     * matter which day of the month this seeder runs on.
+     *
+     * @return array<int, Carbon>
+     */
+    private function weekdaysSoFarThisMonth(Carbon $today, int $count): array
+    {
+        $days = [];
+        $date = $today->copy()->startOfMonth();
+
+        while ($date->lte($today) && count($days) < $count) {
             if (! $date->isWeekend()) {
                 $days[] = $date->copy();
             }
