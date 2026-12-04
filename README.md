@@ -65,7 +65,7 @@ COACHTECH研修課題として開発した勤怠管理アプリ（Laravel 10）�
 
 ## 使用技術（実行環境）
 
-- PHP 8.5
+- PHP 8.2
 - Laravel 10.10
 - MySQL 8.4
 - Node.js（Vite）
