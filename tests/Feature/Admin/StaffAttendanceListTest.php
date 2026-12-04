@@ -228,16 +228,4 @@ class StaffAttendanceListTest extends TestCase
         $detailResponse->assertOk();
         $detailResponse->assertViewIs('admin.admin-detail');
     }
-
-    public function test_csv_export_route_does_not_exist_yet(): void
-    {
-        $admin = User::factory()->create(['role' => User::ROLE_ADMIN]);
-
-        $response = $this->actingAs($admin, 'admin')->post('/export', [
-            'user_id' => 1,
-            'year_month' => Carbon::today()->format('Y-m'),
-        ]);
-
-        $response->assertNotFound();
-    }
 }
