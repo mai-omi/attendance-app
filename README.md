@@ -137,9 +137,9 @@ erDiagram
 
 | 役割         | メールアドレス    | パスワード |
 | ------------ | ----------------- | ---------- |
-| 管理者       | admin@example.com | password   |
 | 一般ユーザー | user1@example.com | password   |
 | 一般ユーザー | user2@example.com | password   |
+| 管理者       | user3@example.com | password   |
 
 ## 設計書
 

@@ -16,7 +16,7 @@ class UserSeeder extends Seeder
     {
         User::factory()->create([
             'name' => '管理者 太郎',
-            'email' => 'admin@example.com',
+            'email' => 'user3@example.com',
             'role' => User::ROLE_ADMIN,
         ]);
 
