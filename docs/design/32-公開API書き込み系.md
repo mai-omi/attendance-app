@@ -91,7 +91,7 @@ erDiagram
 
 ## 入力チェックとメッセージ一覧
 
-`Api\V1\StoreAttendanceRecordRequest`（`POST`）／`Api\V1\UpdateAttendanceRecordRequest`（`PUT`、内容は同じだが`date`のunique判定で自身のレコードを除外する点のみ異なる）:
+`Api\V1\StoreAttendanceRecordRequest`（`POST`）:
 
 | パラメータ | ルール | メッセージ |
 |---|---|---|
@@ -99,6 +99,10 @@ erDiagram
 | `clock_in` | `required`, `date_format:H:i:s` | 出勤時刻は必須です。／出勤時刻はHH:MM:SS形式で指定してください。 |
 | `clock_out` | `date_format:H:i:s`, `after:clock_in` | 退勤時刻はHH:MM:SS形式で指定してください。／退勤時刻は出勤時刻より後の時刻を指定してください。 |
 | `comment` | `max:255` | 備考は255文字以内で入力してください。 |
+
+`Api\V1\UpdateAttendanceRecordRequest`（`PUT`/`PATCH`）: `date`のunique判定で自身のレコードを除外する点に加え、**`date`・`clock_in`は`sometimes|required`**（FN061「部分更新に対応：送信された項目のみを検証・更新し、未送信の項目は既存値を保持する。未送信は不正データに含まないため422にはしない」に準拠）。送信されていないキーはバリデーション自体が走らず、`validated()`にも含まれないため、コントローラーの`$attendanceRecord->update($request->validated())`は送信された項目だけを更新する。`clock_out`・`comment`はStoreと同じ（元々`nullable`のため未送信でもエラーにならない）。
+
+※`API仕様書（応用）`シートのAP04実装メモは「リクエストボディ: AP03と同一」と記載しており、この部分更新要件とは字面上一致しないが、`機能要件`シートFN061がより具体的に挙動を規定しているため、本実装・本設計書はFN061を正としている（評価対象シート間の記述の揺れとして認識した上での判断）。
 
 `authorize()`は常に`true`（認証は`auth:sanctum`ミドルウェア側で行うため）。`unique`判定は`user_id`は認証ユーザー自身の値を自動的に使う（リクエストボディでは受け取らない）。
 

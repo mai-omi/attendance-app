@@ -13,12 +13,17 @@ class UpdateAttendanceRecordRequest extends FormRequest
     }
 
     /**
+     * Partial update (FN061): a field is validated/updated only when the
+     * caller actually sends it ("sometimes"); an omitted field keeps the
+     * record's existing value instead of 422ing or being wiped to null.
+     *
      * @return array<string, mixed>
      */
     public function rules(): array
     {
         return [
             'date' => [
+                'sometimes',
                 'required',
                 'date_format:Y-m-d',
                 // Scoped by the record's own owner, not the caller — an admin
@@ -28,7 +33,7 @@ class UpdateAttendanceRecordRequest extends FormRequest
                     ->where('user_id', $this->route('attendanceRecord')->user_id)
                     ->ignore($this->route('attendanceRecord')),
             ],
-            'clock_in' => ['required', 'date_format:H:i:s'],
+            'clock_in' => ['sometimes', 'required', 'date_format:H:i:s'],
             'clock_out' => ['nullable', 'date_format:H:i:s', 'after:clock_in'],
             'comment' => ['nullable', 'string', 'max:255'],
         ];

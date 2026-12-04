@@ -139,4 +139,77 @@ class AttendanceRecordUpdateTest extends TestCase
         $response->assertOk();
         $this->assertDatabaseHas('attendance_records', ['id' => $record->id, 'clock_in' => '11:00:00']);
     }
+
+    public function test_partial_update_with_only_clock_out_keeps_the_existing_date_and_clock_in(): void
+    {
+        $user = User::factory()->create();
+        $record = $user->attendanceRecords()->create([
+            'date' => '2026-05-01',
+            'clock_in' => '09:00:00',
+            'clock_out' => null,
+        ]);
+        Sanctum::actingAs($user, ['*']);
+
+        $response = $this->patchJson("/api/v1/attendance-records/{$record->id}", [
+            'clock_out' => '18:00:00',
+        ]);
+
+        $response->assertOk();
+        $this->assertDatabaseHas('attendance_records', [
+            'id' => $record->id,
+            'date' => '2026-05-01',
+            'clock_in' => '09:00:00',
+            'clock_out' => '18:00:00',
+        ]);
+    }
+
+    public function test_partial_update_with_only_comment_keeps_the_existing_times(): void
+    {
+        $user = User::factory()->create();
+        $record = $user->attendanceRecords()->create([
+            'date' => '2026-05-01',
+            'clock_in' => '09:00:00',
+            'clock_out' => '18:00:00',
+        ]);
+        Sanctum::actingAs($user, ['*']);
+
+        $response = $this->patchJson("/api/v1/attendance-records/{$record->id}", [
+            'comment' => '電車遅延のため',
+        ]);
+
+        $response->assertOk();
+        $this->assertDatabaseHas('attendance_records', [
+            'id' => $record->id,
+            'clock_in' => '09:00:00',
+            'clock_out' => '18:00:00',
+            'comment' => '電車遅延のため',
+        ]);
+    }
+
+    public function test_omitted_date_and_clock_in_do_not_cause_a_422(): void
+    {
+        $user = User::factory()->create();
+        $record = $user->attendanceRecords()->create(['date' => '2026-05-01', 'clock_in' => '09:00:00']);
+        Sanctum::actingAs($user, ['*']);
+
+        $response = $this->patchJson("/api/v1/attendance-records/{$record->id}", [
+            'comment' => 'メモのみ更新',
+        ]);
+
+        $response->assertOk();
+    }
+
+    public function test_sent_but_empty_date_still_triggers_the_required_message(): void
+    {
+        $user = User::factory()->create();
+        $record = $user->attendanceRecords()->create(['date' => '2026-05-01', 'clock_in' => '09:00:00']);
+        Sanctum::actingAs($user, ['*']);
+
+        $response = $this->patchJson("/api/v1/attendance-records/{$record->id}", [
+            'date' => '',
+        ]);
+
+        $response->assertStatus(422);
+        $response->assertJsonPath('errors.date.0', '勤怠日は必須です。');
+    }
 }
