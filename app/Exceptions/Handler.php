@@ -25,6 +25,17 @@ class Handler extends ExceptionHandler
     ];
 
     /**
+     * Force a JSON response for every exception on api/* paths, not just
+     * ones the client explicitly asked for via an Accept header — an external
+     * API client that omits Accept: application/json would otherwise get an
+     * HTML redirect for a ValidationException or AuthenticationException.
+     */
+    protected function shouldReturnJson($request, Throwable $e)
+    {
+        return $request->is('api/*') || parent::shouldReturnJson($request, $e);
+    }
+
+    /**
      * Register the exception handling callbacks for the application.
      */
     public function register(): void
