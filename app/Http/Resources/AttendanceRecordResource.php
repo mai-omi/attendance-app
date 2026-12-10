@@ -14,6 +14,7 @@ class AttendanceRecordResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'user_id' => $this->user_id,
             'user' => new UserResource($this->whenLoaded('user')),
             'date' => $this->date->format('Y-m-d'),
             'clock_in' => $this->clock_in,
