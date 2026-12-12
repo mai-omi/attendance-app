@@ -16,6 +16,9 @@ class ApplicationBreak extends Model
         'break_out',
     ];
 
+    /**
+     * @return BelongsTo<Application, ApplicationBreak> the correction request this proposed break belongs to.
+     */
     public function application(): BelongsTo
     {
         return $this->belongsTo(Application::class);

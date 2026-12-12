@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Admin;
 
-use App\Http\Controllers\Controller;
 use App\Http\Controllers\Concerns\GuardsAdmin;
+use App\Http\Controllers\Controller;
 use App\Models\Application;
 use App\Models\AttendanceBreak;
 use Illuminate\Http\RedirectResponse;
@@ -15,6 +15,13 @@ class StampCorrectionRequestController extends Controller
 {
     use GuardsAdmin;
 
+    /**
+     * Shows the admin's approval screen for a single correction request (修正申請承認画面).
+     *
+     * @param  Request  $request  used only to assert the current user is an admin.
+     * @param  Application  $application  the correction request to display.
+     * @return View the application's requested times/breaks alongside the requesting user.
+     */
     public function show(Request $request, Application $application): View
     {
         $this->adminOnly($request);
@@ -27,6 +34,17 @@ class StampCorrectionRequestController extends Controller
         ]);
     }
 
+    /**
+     * Approves a pending correction request: copies its requested clock
+     * in/out, comment and breaks onto the underlying AttendanceRecord, then
+     * marks the request approved. Locks the row (`lockForUpdate`) and
+     * re-checks its status inside the transaction so a request already
+     * approved elsewhere is not re-applied.
+     *
+     * @param  Request  $request  used only to assert the current user is an admin.
+     * @param  Application  $application  the pending correction request to approve.
+     * @return RedirectResponse back to the (now-approved) request's detail page.
+     */
     public function approve(Request $request, Application $application): RedirectResponse
     {
         $this->adminOnly($request);

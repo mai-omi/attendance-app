@@ -17,6 +17,9 @@ class StaffController extends Controller
 {
     public function __construct(private readonly AttendanceCalculator $calculator) {}
 
+    /**
+     * @return View the スタッフ一覧画面 listing every general user.
+     */
     public function list(): View
     {
         return view('admin.staff-list', [
@@ -24,6 +27,14 @@ class StaffController extends Controller
         ]);
     }
 
+    /**
+     * Shows a single staff member's 月次勤怠一覧画面: every day of the target
+     * month, with empty rows for days without an attendance record.
+     *
+     * @param  Request  $request  may carry a `date` (Y-m) query param; defaults to this month.
+     * @param  User  $user  the staff member, resolved via route-model binding.
+     * @return View the monthly attendance list, with adjacent-month navigation links.
+     */
     public function attendanceList(Request $request, User $user): View
     {
         $date = $this->calculator->resolveTargetMonth($request->query('date'));
@@ -39,6 +50,13 @@ class StaffController extends Controller
         ]);
     }
 
+    /**
+     * Streams a UTF-8-BOM CSV of one staff member's month of attendance
+     * (FN045), so Excel does not mangle the Japanese header row.
+     *
+     * @param  Request  $request  body fields `user_id` and `year_month` (POST /export).
+     * @return StreamedResponse a `text/csv` download named `attendance_{user_id}_{Y-m}.csv`.
+     */
     public function exportCsv(Request $request): StreamedResponse
     {
         $user = User::find($request->input('user_id'));

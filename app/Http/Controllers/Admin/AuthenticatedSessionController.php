@@ -14,15 +14,25 @@ use Laravel\Fortify\LoginRateLimiter;
 
 class AuthenticatedSessionController extends Controller
 {
-    public function __construct(protected LoginRateLimiter $limiter)
-    {
-    }
+    public function __construct(protected LoginRateLimiter $limiter) {}
 
+    /**
+     * @return View the admin login screen.
+     */
     public function create(): View
     {
         return view('admin.admin-login');
     }
 
+    /**
+     * Authenticates an admin against the `admin` guard, rate-limiting failed
+     * attempts via Fortify's LoginRateLimiter.
+     *
+     * @param  AdminLoginRequest  $request  validated email/password credentials.
+     * @return RedirectResponse to the admin attendance list on success.
+     *
+     * @throws ValidationException when throttled or the credentials are invalid.
+     */
     public function store(AdminLoginRequest $request): RedirectResponse
     {
         if ($this->limiter->tooManyAttempts($request)) {
@@ -51,6 +61,12 @@ class AuthenticatedSessionController extends Controller
         return redirect('/admin/attendance/list');
     }
 
+    /**
+     * Logs the admin out of the `admin` guard and invalidates the session.
+     *
+     * @param  Request  $request  the current HTTP request/session.
+     * @return RedirectResponse to the admin login screen.
+     */
     public function destroy(Request $request): RedirectResponse
     {
         Auth::guard('admin')->logout();

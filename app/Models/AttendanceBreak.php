@@ -16,6 +16,9 @@ class AttendanceBreak extends Model
         'break_out',
     ];
 
+    /**
+     * @return BelongsTo<AttendanceRecord, AttendanceBreak> the attendance record this break belongs to.
+     */
     public function attendanceRecord(): BelongsTo
     {
         return $this->belongsTo(AttendanceRecord::class);

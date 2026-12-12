@@ -49,21 +49,33 @@ class User extends Authenticatable implements MustVerifyEmail
         'password' => 'hashed',
     ];
 
+    /**
+     * @return bool true when this user's `role` is ROLE_ADMIN.
+     */
     public function isAdmin(): bool
     {
         return $this->role === self::ROLE_ADMIN;
     }
 
+    /**
+     * @return bool alias of isAdmin(), exposed as an accessor for views/tests that read `admin_status`.
+     */
     public function getAdminStatusAttribute(): bool
     {
         return $this->isAdmin();
     }
 
+    /**
+     * @return HasMany<AttendanceRecord> every attendance record this user has clocked.
+     */
     public function attendanceRecords(): HasMany
     {
         return $this->hasMany(AttendanceRecord::class);
     }
 
+    /**
+     * @return HasMany<Application> every correction request this user has submitted.
+     */
     public function applications(): HasMany
     {
         return $this->hasMany(Application::class);

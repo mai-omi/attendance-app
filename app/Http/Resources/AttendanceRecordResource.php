@@ -25,6 +25,10 @@ class AttendanceRecordResource extends JsonResource
         ];
     }
 
+    /**
+     * @param  string|null  $time  an H:i:s (or similar) formatted duration/time string.
+     * @return string|null the same value truncated to H:i, or null when $time is null.
+     */
     protected function dropSeconds(?string $time): ?string
     {
         return $time ? substr($time, 0, 5) : null;

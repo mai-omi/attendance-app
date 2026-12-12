@@ -20,6 +20,22 @@ class AttendanceTest extends TestCase
         $response->assertRedirect('/login');
     }
 
+    public function test_current_date_and_time_are_displayed_on_the_registration_screen(): void
+    {
+        $frozenNow = Carbon::create(2027, 3, 10, 14, 5, 0);
+        Carbon::setTestNow($frozenNow);
+
+        $user = User::factory()->create();
+        $response = $this->actingAs($user)->get('/attendance');
+
+        $response->assertSee($frozenNow->translatedFormat('Y年n月j日(D)'), false);
+        $response->assertSee($frozenNow->format('H:i'), false);
+        $response->assertViewHas('formattedDate', fn (string $value) => (bool) preg_match('/^\d{4}年\d{1,2}月\d{1,2}日\([月火水木金土日]\)$/u', $value));
+        $response->assertViewHas('formattedTime', fn (string $value) => (bool) preg_match('/^\d{2}:\d{2}$/', $value));
+
+        Carbon::setTestNow();
+    }
+
     public function test_status_is_off_duty_when_no_record_exists_today(): void
     {
         $user = User::factory()->create();

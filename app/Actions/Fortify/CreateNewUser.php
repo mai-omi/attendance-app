@@ -20,7 +20,7 @@ class CreateNewUser implements CreatesNewUsers
      */
     public function create(array $input): User
     {
-        $registerRequest = new RegisterRequest();
+        $registerRequest = new RegisterRequest;
 
         Validator::make($input, $registerRequest->rules(), $registerRequest->messages())->validate();
 

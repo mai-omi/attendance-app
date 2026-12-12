@@ -15,6 +15,15 @@ class AttendanceReportController extends Controller
 
     public function __construct(private readonly AttendanceReportCalculator $calculator) {}
 
+    /**
+     * Shows the logged-in user's マイ勤怠レポート画面 (PG14): a basic summary,
+     * monthly trend and current-month anomaly counts over the trailing six
+     * months (this month plus the previous five), delegating the actual
+     * aggregation to AttendanceReportCalculator.
+     *
+     * @param  Request  $request  used only to resolve the authenticated general user.
+     * @return View the report screen with `summary`, `monthlyTrend` and `anomalies`.
+     */
     public function index(Request $request): View
     {
         $user = $this->generalUser($request);

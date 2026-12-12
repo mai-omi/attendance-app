@@ -49,11 +49,19 @@ class AttendanceCalculator
         }
     }
 
+    /**
+     * @param  string|null  $time  an H:i:s (or similar) time-of-day string.
+     * @return string the time formatted as H:i, or '' when $time is null.
+     */
     public function formatTime(?string $time): string
     {
         return $time ? Carbon::parse($time)->format('H:i') : '';
     }
 
+    /**
+     * @param  int  $seconds  a non-negative duration in seconds.
+     * @return string the duration formatted as H:i:s (hours unbounded, zero-padded).
+     */
     public function formatDuration(int $seconds): string
     {
         return sprintf('%02d:%02d:%02d', intdiv($seconds, 3600), intdiv($seconds % 3600, 60), $seconds % 60);

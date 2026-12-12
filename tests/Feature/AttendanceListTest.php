@@ -58,7 +58,7 @@ class AttendanceListTest extends TestCase
 
         $response = $this->actingAs($user)->get('/attendance/list');
 
-        $response->assertViewHas('formattedAttendanceRecords', function ($rows) use ($record, $today) {
+        $response->assertViewHas('formattedAttendanceRecords', function ($rows) use ($record) {
             $row = $rows->firstWhere('id', $record->id);
 
             return $row
@@ -89,11 +89,11 @@ class AttendanceListTest extends TestCase
             'clock_in' => '09:00:00',
         ]);
 
-        $response = $this->actingAs($user)->get('/attendance/list?date=' . $thisMonth->format('Y-m'));
+        $response = $this->actingAs($user)->get('/attendance/list?date='.$thisMonth->format('Y-m'));
         $response->assertViewHas('previousMonth', $lastMonth->format('Y-m'));
         $response->assertViewHas('nextMonth', $thisMonth->copy()->addMonth()->format('Y-m'));
 
-        $previousMonthResponse = $this->actingAs($user)->get('/attendance/list?date=' . $lastMonth->format('Y-m'));
+        $previousMonthResponse = $this->actingAs($user)->get('/attendance/list?date='.$lastMonth->format('Y-m'));
         $previousMonthResponse->assertViewHas('formattedAttendanceRecords', function ($rows) {
             $row = $rows->first(fn (array $row) => $row['clock_in'] !== '');
 
@@ -106,7 +106,7 @@ class AttendanceListTest extends TestCase
             'clock_in' => '10:00:00',
         ]);
 
-        $nextMonthResponse = $this->actingAs($user)->get('/attendance/list?date=' . $nextMonth->format('Y-m'));
+        $nextMonthResponse = $this->actingAs($user)->get('/attendance/list?date='.$nextMonth->format('Y-m'));
         $nextMonthResponse->assertViewHas('formattedAttendanceRecords', function ($rows) {
             $row = $rows->first(fn (array $row) => $row['clock_in'] !== '');
 
@@ -125,7 +125,7 @@ class AttendanceListTest extends TestCase
 
         $response = $this->actingAs($user)->get('/attendance/list');
 
-        $response->assertSee('/attendance/' . $record->id, false);
+        $response->assertSee('/attendance/'.$record->id, false);
     }
 
     public function test_another_users_records_are_not_shown(): void
